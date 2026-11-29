@@ -26,7 +26,7 @@ def gauss(a, sigma):
 def sstep(e0, e1, x):
     t = np.clip((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t)
 
-def bake(src, name, out):
+def bake(src, name, out, gh=192):
     rgb = np.asarray(Image.open(src).convert('RGB')).astype(np.float32) / 255
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     # 綠幕去背：綠色比紅藍都高出越多，越透明
@@ -70,7 +70,6 @@ def bake(src, name, out):
     n = np.dstack([-gx * k, gy * k, np.ones_like(hd)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     Image.fromarray(((n * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8), 'RGB').save(os.path.join(out, f'statue-{name}-n.jpg'), quality=88)
     # 低解析度高度圖（給網格用）
-    gh = 192
     gsize = (max(4, round(W * gh / H)), gh)
     hs = np.asarray(Image.fromarray(gauss(h, 3 * s)).resize(gsize, Image.BILINEAR))
     am = np.asarray(Image.fromarray(a).resize(gsize, Image.BILINEAR))
@@ -78,10 +77,14 @@ def bake(src, name, out):
     Image.fromarray((la * 255 + 0.5).astype(np.uint8), 'LA').save(os.path.join(out, f'statue-{name}-h.png'), optimize=True)
     return {'aspect': round(W / H, 4), 'foot': round(fx, 4), 'grid': list(gsize)}
 
+TITANS = ['founder', 'attack', 'colossal', 'armored', 'female', 'beast', 'jaw', 'cart', 'hammer']
+
 if __name__ == '__main__':
+    # 九大巨人：python3 tools/bake_statues.py <來源資料夾> public/assets/titans titan
     src = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else 'public/assets/statues'
+    kind = sys.argv[3] if len(sys.argv) > 3 else 'blg'
     meta = {}
-    for nm in NAMES:
-        meta[nm] = bake(os.path.join(src, f'blg-{nm}.png'), nm, out)
+    for nm in (TITANS if kind == 'titan' else NAMES):
+        meta[nm] = bake(os.path.join(src, f'{kind}-{nm}.png'), nm, out, gh=256 if kind == 'titan' else 192)
         print(nm, meta[nm])
     print(json.dumps(meta))

@@ -20,7 +20,7 @@ const loader = new THREE.TextureLoader();
 const loadImage = (src) => new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = src; });
 
 // 高度圖 → 正面鼓起、背面較薄的立體網格（兩面在剪影邊緣接合）；只保留有不透明像素的格子
-function figureGeometry(img, e, { step = 1, front = 0.26, back = 0.15 }) {
+export function figureGeometry(img, e, { step = 1, front = 0.26, back = 0.15 }) {
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
   const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
   const px = ctx.getImageData(0, 0, img.width, img.height).data;
