@@ -1,4 +1,4 @@
-// 九大巨人紀念石像（城牆區最內圈，圍繞觀影館）
+// 九大巨人紀念石像（城牆區最內圈，鑲在內城牆內側、面向觀影館；背面嵌進牆裡，只露出立體的正面）
 // 造型來自 Codex 依 /mnt/project-files/hall-party-tasks/titan-art-prompts.md 生成、使用者核准的石像美術圖，
 // tools/bake_statues.py <資料夾> public/assets/titans titan 去背並烘焙出高度圖與法線貼圖，
 // 這裡沿用冠軍雕像的作法（statues.js 的 figureGeometry）把高度圖長成正反兩面鼓起的立體網格。
@@ -14,24 +14,27 @@ import { figureGeometry } from './statues.js';
 // a：在圓心 RC 的方位角（弧度，0 = 正東城門方向）；r：離圓心距離；h：人物本身高度（公尺）；
 // aspect：bake 印出的寬高比；thick：厚度倍率（趴姿的要厚一點，側面才不會像紙板）
 export const TITANS = [
-  { key: 'founder', name: '始祖の巨人', en: 'THE FOUNDING TITAN', a: -0.85, r: 31, h: 14, aspect: 0.5577, thick: 1.6 },
-  { key: 'hammer', name: '戰鎚の巨人', en: 'THE WAR HAMMER TITAN', a: -1.4, r: 31, h: 13.5, aspect: 0.4579, thick: 1.6 },
-  { key: 'jaw', name: '顎の巨人', en: 'THE JAW TITAN', a: -1.95, r: 31, h: 6.5, aspect: 0.996, thick: 3.6 },
-  { key: 'cart', name: '車力の巨人', en: 'THE CART TITAN', a: -2.5, r: 31, h: 6.5, aspect: 0.9174, thick: 3.6 },
-  { key: 'attack', name: '進擊の巨人', en: 'THE ATTACK TITAN', a: 0.85, r: 31, h: 13, aspect: 0.5775, thick: 1.7 },
-  { key: 'armored', name: '鎧の巨人', en: 'THE ARMORED TITAN', a: 1.4, r: 31, h: 13.5, aspect: 0.531, thick: 1.7 },
-  { key: 'female', name: '女型の巨人', en: 'THE FEMALE TITAN', a: 1.95, r: 31, h: 12, aspect: 0.3592, thick: 1.7 },
-  { key: 'beast', name: '獸の巨人', en: 'THE BEAST TITAN', a: 2.5, r: 31, h: 14.5, aspect: 0.6603, thick: 1.8 },
-  { key: 'colossal', name: '超大型巨人', en: 'THE COLOSSAL TITAN', a: Math.PI, r: 31, h: 32, aspect: 0.4279, thick: 1.4, big: true },
+  { key: 'founder', name: '始祖の巨人', en: 'THE FOUNDING TITAN', a: -0.85, r: 38.55, h: 14, aspect: 0.5577, thick: 1.6 },
+  { key: 'hammer', name: '戰鎚の巨人', en: 'THE WAR HAMMER TITAN', a: -1.4, r: 38.55, h: 13.5, aspect: 0.4579, thick: 1.6 },
+  { key: 'jaw', name: '顎の巨人', en: 'THE JAW TITAN', a: -1.95, r: 38.55, h: 6.5, aspect: 0.996, thick: 3.6 },
+  { key: 'cart', name: '車力の巨人', en: 'THE CART TITAN', a: -2.5, r: 38.55, h: 6.5, aspect: 0.9174, thick: 3.6 },
+  { key: 'attack', name: '進擊の巨人', en: 'THE ATTACK TITAN', a: 0.85, r: 38.55, h: 13, aspect: 0.5775, thick: 1.7 },
+  { key: 'armored', name: '鎧の巨人', en: 'THE ARMORED TITAN', a: 1.4, r: 38.55, h: 13.5, aspect: 0.531, thick: 1.7 },
+  { key: 'female', name: '女型の巨人', en: 'THE FEMALE TITAN', a: 1.95, r: 38.55, h: 12, aspect: 0.3592, thick: 1.7 },
+  { key: 'beast', name: '獸の巨人', en: 'THE BEAST TITAN', a: 2.5, r: 38.55, h: 14.5, aspect: 0.6603, thick: 1.8 },
+  { key: 'colossal', name: '超大型巨人', en: 'THE COLOSSAL TITAN', a: Math.PI, r: 38.55, h: 32, aspect: 0.4279, thick: 1.4, big: true },
 ];
 
 // 石台尺寸（依人物寬度）：回傳寬、深、高
+// 人物正面鼓起的深度（公尺），與 figureGeometry 的 front 參數一致
+export const frontDepth = (e) => 0.26 * e.thick * e.h / 2.4;
+// 雕像鑲在內城牆上：人物的背板（本地 z = 0）貼著牆腳，石台從牆腳往前伸出到人物腳尖前面
+// 回傳石台寬 w、本地 z 範圍 z0..z1、高 ht
 export function plinthSize(e) {
   const w = Math.max(4.2, e.h * e.aspect * 0.78 + 1.6);
-  const d = Math.max(4.2, e.h * 0.26 * e.thick * 0.85 + 2.2);
-  return { w, d, ht: e.big ? 2.6 : 1.7 };
+  return { w, z0: -0.25, z1: frontDepth(e) + 1.2, ht: e.big ? 2.6 : 1.7 };
 }
-// 世界座標與朝向（面向圓心）
+// 世界座標與朝向（面向圓心）；r 是人物背板所在的半徑（內城牆牆腳內側）
 export function titanPose(e, C) {
   const x = C.x + Math.cos(e.a) * e.r, z = C.z + Math.sin(e.a) * e.r;
   return { x, z, ry: Math.atan2(-Math.cos(e.a), -Math.sin(e.a)) };

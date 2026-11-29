@@ -6,7 +6,7 @@ import * as T from './textures.js';
 import * as TW from './textures-wall.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildTown } from './town.js';
-import { TITANS, plinthSize, titanPose, plaqueMesh, loadTitanFigure } from './titans.js';
+import { TITANS, plinthSize, titanPose, plaqueMesh, loadTitanFigure, frontDepth } from './titans.js';
 
 // ---- 配置 ----
 // 三層同心圓城牆（圓心 RC）：外城牆、中城牆、內城牆，城門都開在正東（朝街道），穿過三道門才到最內圈的觀影館
@@ -418,45 +418,46 @@ function innerYard(scene) {
   }
 }
 
-// ---------- 九大巨人紀念石像（titans.js）：內城一圈，圍著觀影館、面向圓心；超大型在正西、背靠內城牆 ----------
+// ---------- 九大巨人紀念石像（titans.js）：鑲在內城牆內側，背面嵌進牆裡、面向觀影館；超大型在正西，頭肩越過城牆 ----------
 function titanStatues(scene, q) {
   for (const e of TITANS) {
-    const { x, z, ry } = titanPose(e, RC), { w, d, ht } = plinthSize(e);
+    const { x, z, ry } = titanPose(e, RC), { w, z0, z1, ht } = plinthSize(e);
+    const d = z1 - z0, zc = (z0 + z1) / 2, fd = frontDepth(e);
     const c = Math.cos(ry), sn = Math.sin(ry);
-    const L2W = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c]; // 本地 → 世界（本地 +z 是正面）
-    const blk = (bw, bd, y0, y1, key, lz = 0) => { const g = new THREE.BoxGeometry(bw, y1 - y0, bd); const [wx, wz] = L2W(0, lz); P(g, { x: wx, y: (y0 + y1) / 2, z: wz, ry }); add(g, key); };
-    // 石台：寬的底階 → 台身 → 石帶 → 頂板
-    blk(w + 1.4, d + 1.4, 0, 0.32, 'gwStone');
-    blk(w + 0.7, d + 0.7, 0.32, 0.6, 'gwStone');
-    blk(w + 0.74, d + 0.74, 0.56, 0.64, 'trim');
+    const L2W = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c]; // 本地 → 世界（本地 +z 朝圓心；z = 0 是人物背板、貼著牆腳）
+    const blk = (bw, bd, y0, y1, key, lz = zc) => { const g = new THREE.BoxGeometry(bw, y1 - y0, bd); const [wx, wz] = L2W(0, lz); P(g, { x: wx, y: (y0 + y1) / 2, z: wz, ry }); add(g, key); };
+    // 石台（背面頂進牆腳）：底階 → 台身 → 石帶 → 頂板，各層只往前、左右加寬
+    blk(w + 1.4, d + 0.7, 0, 0.32, 'gwStone', zc + 0.35);
+    blk(w + 0.7, d + 0.35, 0.32, 0.6, 'gwStone', zc + 0.175);
+    blk(w + 0.74, d + 0.37, 0.56, 0.64, 'trim', zc + 0.185);
     blk(w, d, 0.6, ht - 0.3, 'hStone');
-    blk(w + 0.36, d + 0.36, ht - 0.34, ht - 0.22, 'trim');
-    blk(w + 0.24, d + 0.24, ht - 0.22, ht, 'gwStone');
+    blk(w + 0.36, d + 0.18, ht - 0.34, ht - 0.22, 'trim', zc + 0.09);
+    blk(w + 0.24, d + 0.12, ht - 0.22, ht, 'gwStone', zc + 0.06);
     // 名牌（正面）
-    const pl = plaqueMesh(e); const [px, pz] = L2W(0, d / 2 + 0.02);
+    const pl = plaqueMesh(e); const [px, pz] = L2W(0, z1 + 0.02);
     pl.position.set(px, 0.6 + (ht - 0.9) / 2 + (e.big ? 0.1 : 0), pz); pl.rotation.y = ry; if (!e.big) pl.scale.setScalar(Math.min(1, (ht - 0.95) / 1.12)); scene.add(pl);
     // 正面兩側的火盆（石柱＋鐵盆＋火）
     for (const s of [-1, 1]) {
-      const [bx, bz] = L2W(s * (w / 2 + 1.3), d / 2 + 0.9);
+      const [bx, bz] = L2W(s * (w / 2 + 1.3), z1 + 0.6);
       W.cyl(0.32, 0.4, 1.15, bx, 0, bz, 'hStone', 10);
       const bowl = new THREE.CylinderGeometry(0.5, 0.26, 0.34, 12, 1, true); P(bowl, { x: bx, y: 1.32, z: bz }); add(bowl, 'iron');
       fire(scene, bx, 1.32, bz, 3.2, 3.6, 0.55);
       W.walls.push({ x0: bx - 0.45, x1: bx + 0.45, z0: bz - 0.45, z1: bz + 0.45, y0: 0, y1: 1.6 });
     }
-    const [lx, lz] = L2W(0, d / 2 + 3.5);
+    const [lx, lz] = L2W(0, z1 + 3.5);
     LIGHTS.push({ x: lx, y: e.big ? 5 : 3.2, z: lz, d: e.big ? 34 : 20, off: [0xffb46a, e.big ? 90 : 46], on: [0xffb46a, e.big ? 90 : 46], flick: 0.25 });
     // 碰撞：石台用小格子拼（旋轉後的長方形，不用一個大外框，避免隱形牆）；人物本體給勾錨與飛行用
-    const cell = 1.0, nx = Math.ceil((w + 1.4) / cell), nz = Math.ceil((d + 1.4) / cell);
+    const D = d + 0.7, cell = 1.0, nx = Math.ceil((w + 1.4) / cell), nz = Math.ceil(D / cell);
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const ux = -(w + 1.4) / 2 + (i + 0.5) * ((w + 1.4) / nx), uz = -(d + 1.4) / 2 + (j + 0.5) * ((d + 1.4) / nz);
-      const inner = Math.abs(ux) < w / 2 && Math.abs(uz) < d / 2;
+      const ux = -(w + 1.4) / 2 + (i + 0.5) * ((w + 1.4) / nx), uz = z0 + (j + 0.5) * (D / nz);
+      const inner = Math.abs(ux) < w / 2 && uz < z1;
       const [cx, cz] = L2W(ux, uz), hw = 0.5 * (Math.abs(c) + Math.abs(sn)) * ((w + 1.4) / nx) * 0.92;
       const b = { x0: cx - hw, x1: cx + hw, z0: cz - hw, z1: cz + hw, y0: 0, y1: inner ? ht : 0.6 };
       W.walls.push(b); HOOK_BOXES.push(b);
     }
-    const fw = e.h * e.aspect * 0.32, fd = e.h * 0.26 * e.thick * 0.5;
+    const fw = e.h * e.aspect * 0.32;
     for (const [u0, u1] of [[-fw, 0], [0, fw]]) {
-      const pts = [[u0, -fd * 0.6], [u1, -fd * 0.6], [u0, fd], [u1, fd]].map(([a, b]) => L2W(a, b));
+      const pts = [[u0, 0.1], [u1, 0.1], [u0, fd * 0.85], [u1, fd * 0.85]].map(([a, b]) => L2W(a, b));
       const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
       const b = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), y0: ht, y1: ht + e.h * (e.big ? 0.93 : 0.88) };
       W.walls.push(b); HOOK_BOXES.push(b);
@@ -566,7 +567,7 @@ function countryside(scene, town = []) {
       if (!clearOfRoads(x, z) || nearHouse(x, z, 2)) continue;
       if (fields.some((f) => Math.abs(f.x - x) < f.w / 2 + 2 && Math.abs(f.z - z) < f.d / 2 + 2)) continue;
       if (Math.abs(x - (C.x)) < 22 && Math.abs(z - C.z) < 18) continue; // 觀影館周圍
-      if (TITANS.some((e) => { const p = titanPose(e, C); return Math.hypot(p.x - x, p.z - z) < (e.big ? 13 : 9); })) continue; // 巨人像周圍
+      if (TITANS.some((e) => { const p = titanPose(e, C); return Math.hypot(p.x - x, p.z - z) < (e.big ? 19 : 14); })) continue; // 巨人像前面不種樹，免得擋住
       tree(x, z, 0.8 + rng() * 0.6, rng);
     }
   }
