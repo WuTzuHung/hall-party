@@ -81,7 +81,7 @@ function signBoard(text, dir) {
   g.fillStyle = '#f3e2b4'; g.font = '700 70px "Noto Serif TC", "PMingLiU", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, dir > 0 ? 290 : 350, 78);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.45), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.45), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.5, roughness: 0.8 }));
 }
 
 export function initGuide(ctx) {
@@ -101,9 +101,11 @@ export function initGuide(ctx) {
     const x = -79.6, z = 9.85;
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.1, 8), new THREE.MeshStandardMaterial({ color: 0x3a281c, roughness: 0.9 }));
     post.position.set(x, 1.55 + 0.1, z); scene.add(post);
-    // 面向 -x 走進來的人：右手邊是 -z（裝備庫），左手邊是 +z（馬廄）
-    const a = signBoard('裝備庫', 1); a.position.set(x + 0.09, 2.65, z - 0.55); a.rotation.y = Math.PI / 2; scene.add(a);
-    const b = signBoard('馬廄', -1); b.position.set(x + 0.09, 2.1, z + 0.55); b.rotation.y = Math.PI / 2; scene.add(b);
+    // 兩面都有字：面向 -x 走進來的人右手邊是 -z（裝備庫），左手邊是 +z（馬廄）；往外走的人看到的方向相反
+    for (const [txt, zo, y, dIn] of [['裝備庫', -0.55, 2.65, 1], ['馬廄', 0.55, 2.1, -1]]) {
+      const f = signBoard(txt, dIn); f.position.set(x + 0.1, y, z + zo); f.rotation.y = Math.PI / 2; scene.add(f);
+      const bk = signBoard(txt, -dIn); bk.position.set(x + 0.08, y, z + zo); bk.rotation.y = -Math.PI / 2; scene.add(bk);
+    }
   }
 
   // ---------- 教學卡 ----------

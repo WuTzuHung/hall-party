@@ -72,7 +72,7 @@ export function buildWallDistrict(api, scene, anim, q) {
       { r: 62, d: 8, face: 1, a0: 0, a1: 1.25 }, { r: 51.8, d: 6.4, face: 1, a0: 0, a1: 1.2 },
     ],
     church: { r: 92, a: -0.62 },
-    blocked: (x, z) => (x > -136 && Math.abs(z - RC.z) < 31) || FARMS.some(([x0, x1, zf, dir]) => x > x0 - 3 && x < x1 + 3 && Math.abs(z - (zf - dir * 4.5)) < 9),
+    blocked: (x, z) => (x > -136 && Math.abs(z - RC.z) < 31) || (Math.abs(x - TRAINING.x) < 20 && Math.abs(z - TRAINING.z) < 14) || FARMS.some(([x0, x1, zf, dir]) => x > x0 - 3 && x < x1 + 3 && Math.abs(z - (zf - dir * 4.5)) < 9),
   });
   countryside(scene, town);
   plaza(scene);
@@ -81,6 +81,7 @@ export function buildWallDistrict(api, scene, anim, q) {
   titanStatues(scene, q);
   armory(scene);
   stable(scene);
+  trainingGround(scene);
   W.onLights((e) => { if (!W.zone.wall) return; LAMP = e; for (const g of LAMP_GLOWS) { g.material.opacity = 0.22 * e; g.visible = e > 0.02; } });
   theaterHooks();
   // 火光閃爍（只在城牆區時更新，省效能）
@@ -112,7 +113,7 @@ function makeMats(q) {
   const aniso = q.high ? 8 : 4;
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const hi = q.high ? 1024 : 512;
-  const wallStone = TW.rubble({ size: hi, tileMeters: 8, rows: 10, base: [146, 142, 134], moss: 1, seedN: 41 });
+  const wallStone = TW.rubble({ size: hi, tileMeters: 12, rows: 9, base: [164, 158, 146], moss: 0.6, seedN: 41, streaks: 0.08 });
   const hallStone = TW.rubble({ size: hi, tileMeters: 5, rows: 9, base: [156, 148, 136], warm: 6, seedN: 42 });
   const hallStoneIn = TW.rubble({ size: hi, tileMeters: 4.5, rows: 9, base: [176, 164, 146], warm: 12, seedN: 43, joint: [96, 86, 72], streaks: 0.03 });
   const trim = T.limestone({ blockW: 1.2, blockH: 0.6, tileMeters: 3, seedN: 44, base: [178, 170, 156] });
@@ -122,7 +123,8 @@ function makeMats(q) {
   const plaster = TW.limePlaster({}), plasterW = TW.limePlaster({ base: [214, 196, 168], seedN: 112 }), plasterO = TW.limePlaster({ base: [222, 198, 150], seedN: 113 });
   // 紅色魚鱗瓦（城鎮屋頂）兩種色調、尖塔用的深灰石板瓦
   const tileR = TW.slate({ base: [172, 86, 58], seedN: 73 }), tileR2 = TW.slate({ base: [146, 70, 50], seedN: 74 }), spire = TW.slate({ base: [70, 74, 80], seedN: 75, cols: 10, rows: 14 });
-  const earth = T.limestone({ blockW: 0, tileMeters: 8, seedN: 45, base: [70, 62, 52] });
+  const earth = TW.grass({ size: hi });
+  const leafT = TW.foliage({}), leafT2 = TW.foliage({ seedN: 142, base: [58, 80, 38] });
   for (const t of [wallStone, hallStone, hallStoneIn, trim, cob, oak, oakDark, roofBoards, slate, flag, plaster, plasterW, plasterO, tileR, tileR2, spire, earth]) t.anisotropy = aniso;
   const ban = TW.banner({ seedN: 91 }), banR = TW.banner({ field: '#5b1f22', seedN: 92 });
   const crestC = document.createElement('canvas'); crestC.width = crestC.height = 512;
@@ -138,7 +140,7 @@ function makeMats(q) {
     hStoneIn: { mat: std({ map: hallStoneIn, roughness: 0.9 }), tile: 4.5 },
     trim: { mat: std({ map: trim, roughness: 0.85 }), tile: 3 },
     cobble: { mat: std({ map: cob, roughness: 0.85 }), tile: 3.2 },
-    earth: { mat: std({ map: earth, roughness: 1 }), tile: 8 },
+    earth: { mat: std({ map: earth, roughness: 1, color: 0xd8dccb }), tile: 7 },
     oak: { mat: std({ map: oak, roughness: 0.75 }), tile: 2.4 },
     oakDark: { mat: std({ map: oakDark, roughness: 0.8 }), tile: 2 },
     timber: { mat: std({ color: 0x3a281c, roughness: 0.85 }) },
@@ -156,10 +158,16 @@ function makeMats(q) {
     iron: { mat: std({ color: 0x2a2826, roughness: 0.55, metalness: 0.85 }) },
     ironRust: { mat: std({ color: 0x4a3426, roughness: 0.8, metalness: 0.5 }) },
     brass: { mat: std({ color: 0xa8843e, roughness: 0.4, metalness: 0.9 }) },
+    tWood: { mat: std({ map: oak, roughness: 0.8, emissive: 0xffffff, emissiveMap: oak, emissiveIntensity: 0.3 }), tile: 2.4 },
+    tWoodD: { mat: std({ map: oakDark, roughness: 0.8, emissive: 0xffffff, emissiveMap: oakDark, emissiveIntensity: 0.35 }), tile: 2 },
+    tLeather: { mat: std({ color: 0x8a3a24, roughness: 0.7, emissive: 0x2a0c06 }) },
+    gunIron: { mat: std({ color: 0x4a4d50, roughness: 0.45, metalness: 0.35, emissive: 0x0e0f10 }) },
+    gunWood: { mat: std({ map: oak, color: 0xb08a6a, roughness: 0.8, emissive: 0x120a05 }), tile: 2.4 },
     wax: { mat: std({ color: 0xefe2c4, roughness: 0.6, emissive: 0x2a1a08 }) },
     straw: { mat: std({ color: 0xb49a5a, roughness: 1 }) },
-    leaf: { mat: std({ color: 0x56693a, roughness: 1, flatShading: true }) },
-    leafD: { mat: std({ color: 0x435430, roughness: 1, flatShading: true }) },
+    leaf: { mat: std({ map: leafT, roughness: 0.95, emissive: 0xffffff, emissiveMap: leafT, emissiveIntensity: 0.12 }), tile: 2.2 },
+    leafD: { mat: std({ map: leafT2, roughness: 0.95, emissive: 0xffffff, emissiveMap: leafT2, emissiveIntensity: 0.12 }), tile: 2.2 },
+    bark: { mat: std({ color: 0x4a3a2c, roughness: 1 }) },
     field: { mat: std({ color: 0x5d5a33, roughness: 1 }) },
     fieldG: { mat: std({ color: 0x4b5a2e, roughness: 1 }) },
     canvasC: { mat: std({ color: 0xcbbd9c, roughness: 1, side: THREE.DoubleSide }) },
@@ -305,6 +313,34 @@ function ground() {
   W.solidOnly(-72, -1, D.z0 - 30, -66, 60, RC.z - RINGS[0].L);
   W.solidOnly(-72, -1, RC.z + RINGS[0].L, -66, 60, D.z1 + 30);
 }
+// 牆頂的固定砲：鐵鑄砲管架在木製滑動砲架上，砲架卡在兩條鐵軌上（作品裡城牆上的對巨人砲）
+// (x, y, z)：砲架中心（y 為軌道頂面）；a：砲口朝向（水平角，世界方向 (cos a, sin a)）
+let _cannon = null;
+function cannonParts() {
+  if (_cannon) return _cannon;
+  const prof = [[0.001, -1.05], [0.2, -1.05], [0.26, -0.98], [0.27, -0.7], [0.25, -0.66], [0.25, -0.2], [0.21, -0.16], [0.2, 1.3], [0.23, 1.34], [0.23, 1.5], [0.13, 1.5], [0.13, 1.4], [0.001, 1.4]].map(([r, y]) => new THREE.Vector2(r, y));
+  const barrel = new THREE.LatheGeometry(prof, 18); barrel.rotateZ(-Math.PI / 2); // 沿 +x
+  const knob = new THREE.SphereGeometry(0.1, 10, 8); knob.translate(-1.15, 0, 0);
+  const trun = new THREE.CylinderGeometry(0.07, 0.07, 0.68, 8); trun.rotateX(Math.PI / 2); trun.translate(-0.1, 0, 0);
+  const bands = [-0.68, -0.18, 0.55].map((x) => { const g = new THREE.TorusGeometry(0.255, 0.025, 6, 18); g.rotateY(Math.PI / 2); g.translate(x, 0, 0); return g; });
+  _cannon = { iron: mergeGeometries([barrel, knob, trun, ...bands].map((g) => g.index ? g.toNonIndexed() : g)) };
+  return _cannon;
+}
+function cannon(x, y, z, a) {
+  const ry = -a, c = Math.cos(a), s = Math.sin(a), o = (u, v = 0) => ({ x: x + c * u - s * v, z: z + s * u + c * v });
+  // 砲架：兩片側板＋底座＋前後橫檔
+  for (const v of [-0.32, 0.32]) { const g = new THREE.BoxGeometry(1.9, 0.62, 0.12); const q = o(-0.15, v); P(g, { x: q.x, y: y + 0.52, z: q.z, ry }); add(g, 'gunWood'); }
+  { const g = new THREE.BoxGeometry(2.2, 0.16, 1.35); const q = o(-0.15); P(g, { x: q.x, y: y + 0.1, z: q.z, ry }); add(g, 'gunWood'); }
+  for (const u of [-0.95, 0.65]) { const g = new THREE.BoxGeometry(0.14, 0.2, 0.76); const q = o(u); P(g, { x: q.x, y: y + 0.3, z: q.z, ry }); add(g, 'gunWood'); }
+  // 卡在軌道上的鐵輪
+  for (const u of [-0.6, 0.6]) for (const v of [-0.6, 0.6]) { const g = new THREE.CylinderGeometry(0.15, 0.15, 0.08, 12); g.rotateX(Math.PI / 2); const q = o(u, v); P(g, { x: q.x, y: y + 0.12, z: q.z, ry }); add(g, 'gunIron'); }
+  // 砲管（稍微抬頭，砲口越過外側矮牆）
+  const g = cannonParts().iron.clone(); const q = o(0.35);
+  P(g, { x: q.x, y: y + 1.12, z: q.z, ry, rz: 0.05 }); add(g, 'gunIron');
+  // 旁邊的砲彈堆
+  const qb = o(-0.6, 1.05);
+  for (const [du, dv, dy] of [[-0.14, -0.14, 0], [0.14, -0.14, 0], [-0.14, 0.14, 0], [0.14, 0.14, 0], [0, 0, 0.2]]) { const b = new THREE.SphereGeometry(0.13, 10, 8); P(b, { x: qb.x + c * du - s * dv, y: y + 0.13 + dy, z: qb.z + s * du + c * dv }); add(b, 'gunIron'); }
+}
 // 圓弧城牆：城門那段直牆以外的整圈，用很多段直牆拼成；外側每三段一座扶壁，頂端雙側女兒牆＋雉堞
 function ringWall(scene, Rg) {
   const { R, L, h } = Rg, t = RING_T / 2, C = RC;
@@ -326,15 +362,13 @@ function ringWall(scene, Rg) {
       seg(a, R + t + dd - 0.02, R + t + dd + 0.1, y1 - 0.25, y1 + 0.03, 'trim'); seg(a, R - t - dd - 0.1, R - t - dd + 0.02, y1 - 0.25, y1 + 0.03, 'trim');
     }
     for (const y of [14, 27]) if (y < h - 3) { seg(a, R + t, R + t + 0.35, y, y + 0.55, 'trim'); seg(a, R - t - 0.35, R - t, y, y + 0.55, 'trim'); }
-    // 頂端：女兒牆與雉堞（兩側）
-    seg(a, R + t - 0.5, R + t + 0.2, h, h + 1.3, 'gwStone'); seg(a, R - t - 0.2, R - t + 0.5, h, h + 1.3, 'gwStone');
-    const segL = 2 * R * half, nm = Math.max(1, Math.round(segL / 2.6));
-    for (let m = 0; m < nm; m++) {
-      const u = (m + 0.5) * segL / nm - segL / 2;
-      seg(a, R + t - 0.5, R + t + 0.2, h + 1.3, h + 2.6, 'gwStone', 1.4, u); seg(a, R - t - 0.2, R - t + 0.5, h + 1.3, h + 2.6, 'gwStone', 1.4, u);
-    }
-    // 牆頂步道（木棧板）
-    seg(a, R - t + 0.5, R + t - 0.5, h, h + 0.08, 'oakDark');
+    // 頂端（作品裡的城牆：平頂、沒有雉堞）：外側一道齊胸的實心矮牆＋壓頂石，內側只有一條壓頂石帶
+    seg(a, R + t - 0.55, R + t + 0.15, h, h + 1.15, 'gwStone'); seg(a, R + t - 0.65, R + t + 0.25, h + 1.15, h + 1.35, 'trim');
+    seg(a, R - t - 0.1, R - t + 0.35, h - 0.05, h + 0.22, 'trim');
+    // 牆頂步道（石板）與外側的砲車軌道（兩條鐵軌）
+    seg(a, R - t + 0.35, R + t - 0.55, h, h + 0.06, 'trim');
+    for (const rr of [R + t - 1.15, R + t - 2.35]) seg(a, rr - 0.07, rr + 0.07, h + 0.06, h + 0.16, 'iron');
+    if (i % 3 === 0) cannon(C.x + (R + t - 1.75) * Math.cos(a), h + 0.16, C.z + (R + t - 1.75) * Math.sin(a), a);
     // 外側扶壁（三層收分）
     if (i % 3 === 1) for (let k = 0; k < 3; k++) {
       const y1 = Math.min(h - 6, 12 + k * 9), dd = 2.2 - k * 0.6, y0 = k === 0 ? 0 : Math.min(h - 6, 12 + (k - 1) * 9);
@@ -348,22 +382,6 @@ function ringWall(scene, Rg) {
       const g = new THREE.BoxGeometry(0.18, 0.4, 0.18); P(g, { x: C.x + (R - t - 0.05) * ca, y: 4.2, z: C.z + (R - t - 0.05) * sa }); add(g, 'iron');
       fire(scene, C.x + r * ca, 4.55, C.z + r * sa, 1.25, 2.8, 0.55);
     }
-  }
-  // 塔樓：每隔約 45° 一座方塔，往外突出、比城牆高（城門兩側已有門樓）
-  const nT = 8;
-  for (let k = 1; k < nT; k++) {
-    const a = (k / nT) * 2 * Math.PI; if (a < th0 + 0.2 || a > 2 * Math.PI - th0 - 0.2) continue;
-    const H = h + 7, w = 8;
-    seg(a, R - t - 0.6, R + t + 3.5, 0, H, 'gwStone', w);
-    seg(a, R - t - 0.8, R + t + 3.7, H, H + 1.1, 'gwStone', w + 0.4);
-    for (const u of [-3.4, -1.1, 1.1, 3.4]) { seg(a, R + t + 2.7, R + t + 3.7, H + 1.1, H + 2.3, 'gwStone', 1.2, u); seg(a, R - t - 0.8, R - t + 0.2, H + 1.1, H + 2.3, 'gwStone', 1.2, u); }
-    for (const rr of [R - t - 0.3, R + t + 2.7]) for (const u of [-3.4, 3.4]) seg(a, rr - 0.5, rr + 1, H + 1.1, H + 2.3, 'gwStone', 1.2, u);
-    for (const y of [10, 18, 26]) if (y < H - 4) seg(a, R + t + 3.5, R + t + 3.56, y, y + 1.6, 'soot', 0.24); // 箭孔
-    // 木造防禦廊（頂端外挑的木棚，參考圖的 hoarding）
-    seg(a, R + t + 3.5, R + t + 5.0, H - 3.2, H - 0.4, 'oakDark', w - 0.6);
-    for (const u of [-3, -1, 1, 3]) seg(a, R + t + 3.5, R + t + 5.1, H - 3.6, H - 3.2, 'oak', 0.3, u);
-    const roof = new THREE.BoxGeometry(w + 0.2, 0.12, 2.2); const ca = Math.cos(a), sa = Math.sin(a), rm = R + t + 4.6;
-    P(roof, { x: C.x + rm * ca, y: H - 0.1, z: C.z + rm * sa, ry: -(a + Math.PI / 2), rx: -0.45 }); add(roof, 'roofWood');
   }
 }
 // 觀影館前方的石圍牆（原本在廣場上，跟著觀影館一起移）
@@ -578,6 +596,56 @@ function stable(scene) {
   W.walls.push({ x0: xw - 0.8, x1: -72, z0, z1, y0: 0, y1: 3.5 });
 }
 
+// 訓練場（外城東南的草地）：木造巨人標靶——木板拼成的 7–9 m 巨人身形，後頸綁著皮革靶墊，架在有輪子的木台上；前方一排木樁與攀爬架
+export const TRAINING = { x: -154.5, z: -69.8 };
+function trainingGround(scene) {
+  const { x: X, z: Z } = TRAINING;
+  // 場地：壓實的泥土地＋木柵欄外框
+  box(X - 14, 0.05, Z - 9, X + 14, 0.08, Z + 9, 'cobble');
+  for (const [za, zb, xa, xb] of [[Z - 9.2, Z - 9, X - 14, X + 14], [Z + 9, Z + 9.2, X - 14, X - 3], [Z + 9, Z + 9.2, X + 3, X + 14]]) {
+    box(xa, 0.55, za, xb, 0.65, zb, 'oakDark'); box(xa, 0.95, za, xb, 1.05, zb, 'oakDark');
+    for (let x = xa; x <= xb + 0.01; x += 2.2) box(x - 0.06, 0.05, za - 0.03, x + 0.06, 1.2, zb + 0.03, 'oak');
+    W.walls.push({ x0: xa, x1: xb, z0: za - 0.1, z1: zb + 0.1, y0: 0, y1: 1.2 });
+  }
+  // 三具木造巨人標靶（面向北方 +z，背後的靶墊朝 -z）
+  [[X - 8.5, Z - 2, 7.2, 0.15], [X, Z - 3.5, 9, -0.05], [X + 8.5, Z - 1.5, 7.8, -0.2]].forEach(([x, z, H, ry], i) => {
+    const c = Math.cos(ry), sn = Math.sin(ry), pt = (u, v) => ({ x: x + c * u + sn * v, z: z - sn * u + c * v });
+    const at = (u, y, v, g, key, rx = 0, rz = 0) => { const q = pt(u, v); P(g, { x: q.x, y, z: q.z, ry, rx, rz }); add(g, key); };
+    // 有輪子的木台
+    at(0, 0.45, 0, new THREE.BoxGeometry(3.4, 0.3, 2.2), 'tWoodD');
+    for (const u of [-1.3, 1.3]) for (const v of [-1.0, 1.0]) { const w = new THREE.CylinderGeometry(0.42, 0.42, 0.16, 14); w.rotateZ(Math.PI / 2); at(u, 0.42, v * 1.1, w, 'tWood'); }
+    // 腿（兩根方木）、身體（直向木板）、胸前橫板
+    const hip = H * 0.36, sh = H * 0.74;
+    for (const u of [-0.55, 0.55]) at(u, 0.6 + hip / 2, 0, new THREE.BoxGeometry(0.42, hip, 0.42), 'tWood');
+    for (let k = -3; k <= 3; k++) at(k * 0.34, hip + (sh - hip) / 2 + 0.6, 0, new THREE.BoxGeometry(0.32, sh - hip, 0.36), k % 2 ? 'tWood' : 'tWoodD');
+    for (const y of [hip + 1.2, sh - 0.5]) at(0, y, 0.24, new THREE.BoxGeometry(2.5, 0.22, 0.1), 'tWoodD');
+    // 肩膀橫樑與下垂的手臂
+    at(0, sh + 0.45, 0, new THREE.BoxGeometry(3.4, 0.4, 0.45), 'tWoodD');
+    for (const u of [-1.55, 1.55]) at(u * (1 + i * 0.03), sh - H * 0.18 + 0.4, 0, new THREE.BoxGeometry(0.36, H * 0.36, 0.36), 'tWood', 0, u > 0 ? 0.12 : -0.12);
+    // 頭（木箱頭＋眉骨橫板）
+    const hy = sh + 0.65 + H * 0.09;
+    at(0, hy, 0, new THREE.BoxGeometry(H * 0.15, H * 0.18, H * 0.15), 'tWood');
+    at(0, hy + H * 0.02, H * 0.08, new THREE.BoxGeometry(H * 0.16, 0.12, 0.08), 'tWoodD');
+    // 後頸的皮革靶墊（劈砍目標）：紅褐色皮革＋兩條綁帶
+    at(0, sh + 0.55, -0.32, new THREE.BoxGeometry(0.95, 0.75, 0.18), 'tLeather');
+    for (const y of [sh + 0.32, sh + 0.78]) at(0, y, -0.2, new THREE.BoxGeometry(1.05, 0.07, 0.42), 'iron');
+    // 碰撞＋勾錨目標
+    const q = pt(0, 0);
+    W.walls.push({ x0: q.x - 1.8, x1: q.x + 1.8, z0: q.z - 1.2, z1: q.z + 1.2, y0: 0, y1: H });
+    HOOK_BOXES.push({ x0: q.x - 1.7, x1: q.x + 1.7, z0: q.z - 0.4, z1: q.z + 0.4, y0: 0.6, y1: hy + H * 0.09 });
+  });
+  // 前方的木樁（腳力訓練）與吊索架（平衡訓練用的木架）
+  for (let k = 0; k < 7; k++) W.cyl(0.18, 0.2, 0.5 + (k % 3) * 0.25, X - 11 + k * 1.3, 0.05, Z + 5 + (k % 2) * 0.8, 'tWood', 8);
+  {
+    const x = X + 10.5, z = Z + 5;
+    for (const dx of [-1.2, 1.2]) { const g = new THREE.BoxGeometry(0.18, 3.6, 0.18); P(g, { x: x + dx, y: 1.85, z, rz: dx > 0 ? 0.12 : -0.12 }); add(g, 'tWoodD'); }
+    box(x - 1.5, 3.55, z - 0.1, x + 1.5, 3.75, z + 0.1, 'tWoodD');
+    for (const dx of [-0.25, 0.25]) box(x + dx - 0.01, 1.4, z - 0.01, x + dx + 0.01, 3.55, z + 0.01, 'straw');
+    box(x - 0.35, 1.25, z - 0.2, x + 0.35, 1.4, z + 0.2, 'tLeather'); // 吊帶
+    W.walls.push({ x0: x - 1.4, x1: x + 1.4, z0: z - 0.2, z1: z + 0.2, y0: 0, y1: 3.7 });
+  }
+}
+
 // 外城與中城的田野：麥田、草垛、樹、木柵欄、農舍（三圈之間空著的地方）
 // 城外圍的農舍（外城的北、南、西）：[x0, x1, 正面 z, 朝向, 高, 編號]
 const FARMS = [[-182, -174.5, -68, 1, 9.5, 12], [-201, -193, -64, 1, 10.5, 13], [-182, -174.5, 98, -1, 10, 14], [-158, -150.5, 92, -1, 9, 15], [-266, -258.5, 22, 1, 9.8, 16]];
@@ -598,6 +666,7 @@ function countryside(scene, town = []) {
       const w = 7 + rng() * 6, d = 5 + rng() * 5;
       if (inTown(x, z) || !clearOfRoads(x, z) || !inBand(x - w / 2, z - d / 2, r0, r1) || !inBand(x + w / 2, z + d / 2, r0, r1) || !inBand(x - w / 2, z + d / 2, r0, r1) || !inBand(x + w / 2, z - d / 2, r0, r1)) continue;
       if (fields.some((f) => Math.abs(f.x - x) < (f.w + w) / 2 + 1.5 && Math.abs(f.z - z) < (f.d + d) / 2 + 1.5)) continue;
+      if (Math.abs(x - TRAINING.x) < 16 + w / 2 && Math.abs(z - TRAINING.z) < 11 + d / 2) continue;
       fields.push({ x, z, w, d });
       const key = rng() < 0.55 ? 'field' : 'fieldG';
       box(x - w / 2, 0.05, z - d / 2, x + w / 2, 0.09, z + d / 2, key);
@@ -628,6 +697,7 @@ function countryside(scene, town = []) {
       if (!clearOfRoads(x, z) || nearHouse(x, z, 2)) continue;
       if (fields.some((f) => Math.abs(f.x - x) < f.w / 2 + 2 && Math.abs(f.z - z) < f.d / 2 + 2)) continue;
       if (Math.abs(x - (C.x)) < 22 && Math.abs(z - C.z) < 18) continue; // 觀影館周圍
+      if (Math.abs(x - TRAINING.x) < 16 && Math.abs(z - TRAINING.z) < 11) continue; // 訓練場
       if (TITANS.some((e) => { const p = titanPose(e, C); return Math.hypot(p.x - x, p.z - z) < (e.big ? 19 : 14); })) continue; // 巨人像前面不種樹，免得擋住
       tree(x, z, 0.8 + rng() * 0.6, rng);
     }
@@ -635,12 +705,31 @@ function countryside(scene, town = []) {
   // 農舍（外城的北、南、西）
   for (const [x0, x1, zf, dir, hh, i] of HOUSES) house(scene, x0, x1, zf, dir, hh, i);
 }
+// 闊葉樹：彎一點的樹幹＋幾根主枝，樹冠由數團凹凸不平的葉團組成（不是低面數的多面體）
+let _crown = null;
+function crownGeo() {
+  if (_crown) return _crown;
+  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + Math.sin(v.x * 4.1 + v.y * 2.3) * 0.09 + Math.sin(v.z * 5.3 - v.x * 1.7) * 0.08 + Math.sin(v.y * 7.7) * 0.05; v.multiplyScalar(n); p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals();
+  return (_crown = g);
+}
 function tree(x, z, k, rng) {
-  W.cyl(0.18 * k, 0.26 * k, 2.6 * k, x, 0.05, z, 'oakDark', 7);
-  const n = 3 + Math.floor(rng() * 2);
+  const H = (3.2 + rng() * 1.6) * k, lean = (rng() - 0.5) * 0.12, ry = rng() * 6.28;
+  const trunk = new THREE.CylinderGeometry(0.16 * k, 0.3 * k, H, 8, 3); trunk.translate(0, H / 2, 0);
+  P(trunk, { x, y: 0.05, z, rz: lean }); add(trunk, 'bark');
+  const tx = x - Math.sin(lean) * H, cx = x - Math.sin(lean) * H * 0.9;
+  // 主枝
+  for (let i = 0; i < 3; i++) {
+    const a = ry + i * 2.1 + rng() * 0.5, L = (1.3 + rng() * 0.6) * k;
+    const b = new THREE.CylinderGeometry(0.05 * k, 0.11 * k, L, 6); b.translate(0, L / 2, 0);
+    P(b, { x: x - Math.sin(lean) * H * 0.65, y: H * (0.6 + i * 0.08), z, rx: Math.cos(a) * 0.85, rz: Math.sin(a) * 0.85 }); add(b, 'bark');
+  }
+  const n = 5 + Math.floor(rng() * 3);
   for (let i = 0; i < n; i++) {
-    const g = new THREE.IcosahedronGeometry((1.3 + rng() * 0.6) * k, 0);
-    P(g, { x: x + (rng() - 0.5) * 1.4 * k, y: (2.8 + i * 0.9 + rng() * 0.4) * k, z: z + (rng() - 0.5) * 1.4 * k, ry: rng() * 3 });
+    const a = rng() * 6.28, rr = i === 0 ? 0 : (0.9 + rng() * 0.7) * k, s = (i === 0 ? 1.6 : 1.0 + rng() * 0.5) * k;
+    const g = crownGeo().clone();
+    P(g, { x: cx + Math.cos(a) * rr, y: H + (i === 0 ? 0.5 : (rng() - 0.3) * 1.6) * k, z: z + Math.sin(a) * rr, sx: s * (1 + rng() * 0.2), sy: s * 0.82, sz: s, ry: rng() * 3 });
     add(g, i % 2 ? 'leaf' : 'leafD');
   }
   W.walls.push({ x0: x - 0.3 * k, x1: x + 0.3 * k, z0: z - 0.3 * k, z1: z + 0.3 * k, y0: 0, y1: 3 });
@@ -670,7 +759,7 @@ function greatWall(scene, G) {
       const xa = sgn > 0 ? face : face - d, xb = sgn > 0 ? face + d : face;
       // 每一階從下一階的頂面開始疊（不重疊，避免側面共面閃爍）；石帶往外多凸 0.12、兩端各多伸 0.04
       const y0 = k === 0 ? 0 : 1.4 + (k - 1) * 1.4;
-      // 街道側（sgn>0）城門兩邊是門樓，牆腳收進門樓裡一點（端面不與門樓側面共面）
+      // 街道側（sgn>0）牆腳在城門兩邊收進一點（端面不與門柱側面共面）
       const e = sgn > 0 ? -0.05 : 0, et = sgn > 0 ? -0.05 : 0.04;
       box(xa, y0, G.z0, xb, y1, G.gate0 + e, 'gwStone', k === 0 ? 'nocam' : false);
       box(xa, y0, G.gate1 - e, xb, y1, G.z1, 'gwStone', k === 0 ? 'nocam' : false);
@@ -681,11 +770,14 @@ function greatWall(scene, G) {
       const xa = sgn > 0 ? face : face - 0.35, xb = sgn > 0 ? face + 0.35 : face;
       box(xa, y, G.z0, xb, y + 0.55, G.z1, 'trim');
     }
-    // 雉堞與女兒牆
-    const xa = sgn > 0 ? face - 0.2 : face, xb = sgn > 0 ? face + 0.25 : face - 0.45 + 0.45;
-    box(Math.min(xa, xb) - (sgn < 0 ? 0.25 : 0), top, G.z0, Math.max(xa, xb) + (sgn > 0 ? 0 : 0.2), top + 1.3, G.z1, 'gwStone');
-    for (let z = G.z0 + 0.8; z < G.z1 - 0.8; z += 2.6) box(sgn > 0 ? face - 0.6 : face, top + 1.3, z, sgn > 0 ? face + 0.25 : face + 0.6 - 0.35, top + 2.6, z + 1.4, 'gwStone');
-    // 扶壁（每 18m 一座，城門附近讓給門樓）
+    // 牆頂：外側（街道側）齊胸的實心矮牆＋壓頂石；內側只有壓頂石帶（平頂、沒有雉堞）
+    if (sgn > 0) {
+      box(face - 0.55, top, G.z0, face + 0.15, top + 1.15, G.z1, 'gwStone'); box(face - 0.65, top + 1.15, G.z0, face + 0.25, top + 1.35, G.z1, 'trim');
+      for (const xr of [face - 1.15, face - 2.35]) box(xr - 0.07, top + 0.06, G.z0, xr + 0.07, top + 0.16, G.z1, 'iron');
+      for (const z of [G.z0 + 5, G.z1 - 5]) cannon(face - 1.75, top + 0.16, z, 0);
+    } else box(face - 0.1, top - 0.05, G.z0, face + 0.35, top + 0.22, G.z1, 'trim');
+    box(G.x0 + 0.35, top, G.z0, G.x1 - 0.55, top + 0.06, G.z1, 'trim');
+    // 扶壁（每 18m 一座，城門附近不設）
     for (let z = G.z0 + 6; z < G.z1; z += 18) {
       if (z > G.gate0 - 9 && z < G.gate1 + 9) continue;
       const w = 2.6, d = 2.2;
@@ -696,22 +788,6 @@ function greatWall(scene, G) {
         const cap = new THREE.BoxGeometry(dd * 1.05, 0.5, w + 0.1); P(cap, { x: face + sgn * dd / 2, y: y1, z, rz: sgn * 0.6 }); add(cap, 'trim');
       }
     }
-  }
-  // 城門門樓：街道側兩座方塔（高出城牆），開箭孔
-  for (const [z0, z1] of [[G.gate0 - 5.5, G.gate0], [G.gate1, G.gate1 + 5.5]]) {
-    box(G.x1, 0, z0, G.x1 + 4, top + 6, z1, 'gwStone', true);
-    box(G.x1 - 0.2, top + 6, z0 - 0.2, G.x1 + 4.2, top + 7.2, z1 + 0.2, 'gwStone');
-    for (const [a, b] of [[0, 1], [2.2, 3.2]]) for (const [za, zb] of [[z0 - 0.2, z0 + 1.1], [z0 + 2.1, z0 + 3.4], [z1 - 1.1, z1 + 0.2]]) box(G.x1 - 0.2 + a, top + 7.2, za, G.x1 - 0.2 + b + 0.8, top + 8.4, zb, 'gwStone');
-    for (const y of [8, 16, 24, 32]) { // 箭孔
-      box(G.x1 + 4, y, (z0 + z1) / 2 - 0.12, G.x1 + 4.02, y + 1.6, (z0 + z1) / 2 + 0.12, 'soot');
-      box(G.x1 + 3.98, y + 0.7, (z0 + z1) / 2 - 0.4, G.x1 + 4.02, y + 0.85, (z0 + z1) / 2 + 0.4, 'soot');
-    }
-    for (const y of [14, 27]) box(G.x1 + 4, y, z0, G.x1 + 4.35, y + 0.55, z1, 'trim');
-    W.walls.push({ x0: G.x1, x1: G.x1 + 4, z0, z1, y0: 0, y1: 60, ghost: true });
-    // 門樓頂端外挑的木造防禦廊
-    box(G.x1 + 4, top + 2.4, z0 - 0.3, G.x1 + 5.4, top + 5.2, z1 + 0.3, 'oakDark');
-    for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / 3) box(G.x1 + 4, top + 2.0, z - 0.12, G.x1 + 5.5, top + 2.4, z + 0.12, 'oak');
-    add(P(new THREE.BoxGeometry(2.2, 0.12, z1 - z0 + 1), { x: G.x1 + 4.9, y: top + 5.5, z: (z0 + z1) / 2, rz: 0.45 }), 'roofWood');
   }
   // 城門拱：外圈楔石（拱石）環，兩面都有
   for (const fx of [G.x1 + 0.0, G.x0]) {
@@ -739,9 +815,9 @@ function greatWall(scene, G) {
   plate.position.set(G.x1 + 0.04, G.spring + r + 1.75, gz); plate.rotation.y = Math.PI / 2; scene.add(plate);
   box(G.x1, G.spring + r + 1.05, gz - 5, G.x1 + 0.3, G.spring + r + 1.2, gz + 5, 'trim'); box(G.x1, G.spring + r + 2.35, gz - 5, G.x1 + 0.3, G.spring + r + 2.5, gz + 5, 'trim');
   // 火把：街道側與城內側各兩支
-  for (const z of [G.gate0 - 0.9, G.gate1 + 0.9]) { torch(scene, G.x1 + 4, 4.4, z < gz ? G.gate0 - 2.75 : G.gate1 + 2.75, 1, 0); torch(scene, G.x0, 4.4, z, -1, 0); }
+  for (const z of [G.gate0 - 0.9, G.gate1 + 0.9]) { torch(scene, G.x1, 4.4, z < gz ? G.gate0 - 2.75 : G.gate1 + 2.75, 1, 0); torch(scene, G.x0, 4.4, z, -1, 0); }
   LIGHTS.push({ x: G.x0 - 2.5, y: 4.6, z: gz, d: 18, off: [0xff9a48, 34], on: [0xff9a48, 34], flick: 1 });
-  // 城牆上懸掛的長旗（街道側，門樓兩側）
+  // 城牆上懸掛的長旗（街道側，城門兩側）
   for (const z of [Math.max(G.z0 + 2.2, G.gate0 - 14), Math.min(G.z1 - 2.2, G.gate1 + 14)]) hangBanner(scene, G.x1 + 0.2, top - 6, z, 3.2, Math.min(11, top * 0.3), Math.PI / 2, 'bannerG', 0.12);
 }
 

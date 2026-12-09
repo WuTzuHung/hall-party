@@ -265,3 +265,47 @@ export function flame() {
   g.beginPath(); g.moveTo(32, 4); g.bezierCurveTo(52, 50, 60, 84, 32, 124); g.bezierCurveTo(4, 84, 12, 50, 32, 4); g.fill();
   return toTex(c, { repeat: false });
 }
+
+// ---------- 草地（城牆之間的牧草地：深淺不一的草叢、細草葉、零星的小花與裸土） ----------
+export function grass({ size = 1024, seedN = 131, base = [86, 104, 52] } = {}) {
+  setSeed(seedN);
+  const c = canvas(size);
+  const ctx = pixelFill(c, (x, y) => {
+    const n = fbm(x / size * 6, y / size * 6, 6, 5), n2 = tnoise(x / size * 64, y / size * 64, 64), dry = fbm(x / size * 3 + 7, y / size * 3 + 3, 3, 4);
+    const k = 0.72 + n * 0.42 + n2 * 0.12, d = Math.max(0, dry - 0.55) * 1.6; // 乾黃的區塊
+    return [base[0] * k + d * 60, base[1] * k + d * 30, base[2] * k + d * 4];
+  });
+  // 草葉：短的斜線，深淺兩色，可無縫重複
+  for (let i = 0; i < size * 26; i++) {
+    const x = rand() * size, y = rand() * size, L = 3 + rand() * 9, a = -Math.PI / 2 + (rand() - 0.5) * 1.1;
+    const t = rand();
+    ctx.strokeStyle = t < 0.45 ? `rgba(36,52,20,${0.25 + rand() * 0.25})` : t < 0.9 ? `rgba(150,170,84,${0.18 + rand() * 0.22})` : `rgba(196,186,120,${0.25})`;
+    ctx.lineWidth = 0.8 + rand() * 0.9;
+    for (const [ox, oy] of [[0, 0], [-size, 0], [0, -size], [-size, -size]]) {
+      const X = x + ox, Y = y + oy; if (X < -12 || Y < -12) continue;
+      ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(a) * L, Y + Math.sin(a) * L); ctx.stroke();
+    }
+  }
+  // 小白花、黃花
+  for (let i = 0; i < 140; i++) { const x = rand() * size, y = rand() * size; ctx.fillStyle = rand() < 0.6 ? 'rgba(240,236,220,0.85)' : 'rgba(232,200,80,0.85)'; ctx.beginPath(); ctx.arc(x, y, 1 + rand() * 1.4, 0, Math.PI * 2); ctx.fill(); }
+  // 裸土小塊
+  for (let i = 0; i < 18; i++) {
+    const x = rand() * size, y = rand() * size, r = 8 + rand() * 26, g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(104,88,62,0.45)'); g.addColorStop(1, 'rgba(104,88,62,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  return toTex(c);
+}
+
+// ---------- 樹葉團（一張葉片貼圖：亮暗葉片、透出的天空縫隙用暗色表示） ----------
+export function foliage({ size = 512, seedN = 141, base = [72, 96, 44] } = {}) {
+  setSeed(seedN);
+  const c = canvas(size);
+  const ctx = pixelFill(c, (x, y) => { const n = fbm(x / size * 8, y / size * 8, 8, 4); const k = 0.55 + n * 0.5; return [base[0] * k, base[1] * k, base[2] * k]; });
+  for (let i = 0; i < 2600; i++) {
+    const x = rand() * size, y = rand() * size, r = 3 + rand() * 6, a = rand() * Math.PI;
+    const t = rand();
+    ctx.fillStyle = t < 0.35 ? `rgba(28,40,18,0.55)` : t < 0.8 ? `rgba(${100 + rand() * 40},${130 + rand() * 30},${56 + rand() * 20},0.55)` : 'rgba(170,190,96,0.5)';
+    for (const [ox, oy] of [[0, 0], [-size, 0], [0, -size], [-size, -size]]) { const X = x + ox, Y = y + oy; if (X < -12 || Y < -12) continue; ctx.beginPath(); ctx.ellipse(X, Y, r, r * 0.45, a, 0, Math.PI * 2); ctx.fill(); }
+  }
+  return toTex(c);
+}
