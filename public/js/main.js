@@ -8,6 +8,8 @@ import { tvLayout } from './tv-layout.js';
 import { initChat } from './chat.js';
 import { initAdminDock } from './admin-dock.js';
 import { initOdm } from './odm.js';
+import { initHorses } from './horse.js';
+import { initGuide } from './guide.js';
 import { initTravel } from './travel.js';
 import { initMyScreen } from './myscreen.js';
 import { LABTV, LAB_ROOM, LAB_SHOP, LAB_EDGE, inLabRoom, inLabShop, onLabStairs } from './lab.js';
@@ -89,6 +91,8 @@ const keys = {};
 // 觀看模式：normal 一般 / seat 座位第一人稱 / best 正中央最佳視角 / full 螢幕放到最大
 let viewMode = 'normal'; let bestD = 17; let bestL = 1.7; let savedSeatCam = null; // bestL：研究所電視的最佳視角距離
 let gear = null; // 立體機動裝置（odm.js，於下方初始化）
+let horse = null; // 馬（horse.js，於下方初始化）
+let guide = null; // 城牆區的指引與教學（guide.js）
 let joy = { active: false, x: 0, y: 0, id: null };
 let entered = false;
 
@@ -178,6 +182,7 @@ addEventListener('keydown', (e) => {
   if (travel.picking && /^(Digit|Numpad)[1-9]$/.test(e.code)) { travel.teleport(Number(e.code.slice(-1)) - 1); return; }
   if (e.code === 'Escape' && travel.picking) { travel.setPick(false); return; }
   if (gear.key(e)) return;
+  if (horse.key(e)) return;
   if (e.code === 'KeyE' && !e.repeat) toggleSit();
   if (e.code === 'KeyR' && !e.repeat && zoneLab) { labTv.toggle(); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jumpQueued = performance.now(); }
@@ -291,6 +296,7 @@ function findSeat() {
   return best;
 }
 function toggleSit() {
+  if (horse && horse.riding) return;
   if (travel.channeling) travel.cancel(false);
   if (me.seat) { standUp(); return; }
   if (!me.onGround) return;
@@ -680,6 +686,7 @@ function connect() {
       case 'video': screen.setState(m.video); break;
       case 'seats': setSeatOcc(m.s); break;
       case 'gears': case 'gearOk': case 'gearNo': gear.onMsg(m); break;
+      case 'horses': case 'horseOk': case 'horseNo': horse.onMsg(m); break;
       case 'lights': applyLights(m.on); break;
       case 'tlights': applyTLights(m.on); break;
       case 'llights': applyLLights(m.on); break;
@@ -762,6 +769,7 @@ function onWelcome(m) {
     if (me.seat) wsSend({ t: 'sit', seat: me.seat.i }); // 重新連線：再要一次同一張椅子（保留期間伺服器仍算你的）
   }
   gear.welcome(m.gears);
+  horse.welcome(m.horses);
   updateOnline(m.players.length + 1);
   checkVersion(m.version);
 }
@@ -807,7 +815,7 @@ function addRemote(id, color, p) {
   av.root.position.set(p.x, p.y, p.z);
   if (p.n) av.setName(p.n);
   const a = p.a || 0;
-  remotes.set(id, { av, name: p.n || '', color, tx: p.x, ty: p.y, tz: p.z, try: p.ry || 0, ry: p.ry || 0, a, sitting: a > 4.5 && a < 5.5, air: a >= 6, seen: performance.now(), needInfo: !p.n });
+  remotes.set(id, { id, av, name: p.n || '', color, tx: p.x, ty: p.y, tz: p.z, try: p.ry || 0, ry: p.ry || 0, a, sitting: a > 4.5 && a < 5.5, air: a >= 6, seen: performance.now(), needInfo: !p.n });
   if (p.g) gear.remoteState(remotes.get(id), p.g);
 }
 function removeRemote(id) { const r = remotes.get(id); if (r) { r.av.dispose(); remotes.delete(id); } }
@@ -875,7 +883,7 @@ const travel = initTravel({
       const g = freeSpot(x, d.y, z); if (g !== null) spot = [x, g, z];
     }
     if (!spot) spot = [d.x, d.y, d.z];
-    gear.reset();
+    gear.reset(); horse.reset();
     me.pos.set(spot[0], spot[1], spot[2]); me.vy = 0; me.onGround = true; me.jumping = false; me.airT = 0; me.camY = me.pos.y;
     me.ry = d.ry ?? Math.PI; cam.yaw = me.ry - Math.PI; cam.pitch = Math.min(cam.pitch, 0.25); me.speed = 0;
     sendNow();
@@ -890,6 +898,11 @@ gear = initOdm({
   onAction: () => { if (travel.channeling) travel.interrupt(); },
   flush: () => { lastSend = 0; lastSent = ''; netSend(performance.now()); },
 });
+horse = initHorses({
+  scene, me, keys, isTouch, toast, send: wsSend, collide, groundAt, inTheater, hud: $('#hud'),
+  gearFlying: () => gear.flying, flush: () => { lastSend = 0; lastSent = ''; netSend(performance.now()); },
+});
+guide = initGuide({ scene, me, isTouch, hud: $('#hud'), gear, horse, toast, inTheater });
 travel.setViewYaw(() => cam.yaw);
 function sendNow() { lastSend = 0; }
 function netSend(now) {
@@ -913,7 +926,12 @@ function updateMe(dt) {
   if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
   if (joy.active) { ix += joy.x; iz += joy.y; }
   if (viewMode === 'flat') { me.speed = 0; return; } // 平面觀看模式：角色留在原地
-  if (gear.stepMe(dt)) { if (travel.channeling) travel.interrupt(); return; } // 立體機動裝置飛行／貼牆中
+  if (gear.stepMe(dt)) { if (horse.riding) horse.dismount(true); if (travel.channeling) travel.interrupt(); return; } // 立體機動裝置飛行／貼牆中
+  if (horse.riding) { // 騎馬：移動由馬接手（Shift／搖桿推到底＝襲步）
+    const jq = performance.now() - jumpQueued < 160; if (jq) jumpQueued = -1e9;
+    const run = keys.ShiftLeft || keys.ShiftRight || (joy.active && Math.hypot(ix, iz) > 0.95);
+    if (horse.stepMe(dt, ix, iz, cam.yaw, run, jq)) { if (travel.channeling && (Math.hypot(ix, iz) > 0.05 || jq)) travel.interrupt(); return; }
+  }
   const il = Math.hypot(ix, iz);
   if (travel.channeling && (il > 0.05 || me.jumping || performance.now() - jumpQueued < 160)) travel.interrupt(); // 移動、跳躍會打斷回城／傳送
   if (me.seat) { if (il > 0.3 && (viewMode === 'seat' || viewMode === 'normal')) standUp(); else { me.speed = 0; jumpQueued = -1e9; return; } }
@@ -973,10 +991,10 @@ function updateCamera(dt) {
   for (const r of remotes.values()) r.av.root.visible = true;
   cam.dist += (cam.targetDist - cam.dist) * Math.min(1, dt * 8);
   const fp = cam.dist < 0.35;
-  const eye = me.seat ? 1.25 : 1.32;
+  const eye = me.seat ? 1.25 : horse.riding ? 1.32 + 1.45 : 1.32;
   // 相機高度平滑跟隨（上下樓梯、跳躍時不會一格一格抖動）
   if (Math.abs(me.pos.y - me.camY) > 2.5 || gear.flying) me.camY = me.pos.y;
-  if (viewMode === 'normal') targetFov = 60 + Math.min(14, Math.max(0, gear.speed - 8) * 0.45); // 高速飛行時視野變寬
+  if (viewMode === 'normal') targetFov = 60 + Math.min(14, Math.max(0, Math.max(gear.speed, horse.speed) - 8) * 0.45); // 高速飛行時視野變寬
   me.camY += (me.pos.y - me.camY) * Math.min(1, dt * (me.jumping ? 9 : 14));
   camTarget.set(me.pos.x, me.camY + eye + (fp ? 0.0 : 0.1), me.pos.z);
   dirV.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
@@ -1074,6 +1092,7 @@ function frame() {
     me.avatar.root.rotation.y = me.ry;
     gear.poseMe();
     me.avatar.update(dt, me.speed, !!me.seat, t, me.jumping || me.airT > 0.2);
+    horse.poseMe(dt, t);
     updateCamera(dt);
     updateLabels(dt);
     expireRemotes(now);
@@ -1106,11 +1125,12 @@ function frame() {
     const ty = r.ty + (r.sitting ? 0.55 : 0); p.y += (ty - p.y) * Math.min(1, dt * (r.air ? 14 : 10));
     let d = r.try - r.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); r.ry += d * k; r.av.root.rotation.y = r.ry;
     gear.poseRemote(r, dt);
+    if (horse.poseRemote(r.id, r, dt, t)) continue;
     const moved = Math.hypot(p.x - ox, p.z - oz) / Math.max(dt, 1e-3) / 3.2;
     const ra = r.air ? r.a - 6 : r.sitting ? 0 : r.a;
     r.av.update(dt, r.sitting ? 0 : Math.max(Math.min(ra, 2.2), moved * 0.5), r.sitting, t, r.air);
   }
-  if (entered) gear.frame(dt, t, remotes.values());
+  if (entered) { gear.frame(dt, t, remotes.values()); horse.frame(dt, t, zoneWall); guide.frame(dt, t, zoneWall); }
   if (viewMode === 'flat') tvFrame(); // 平面排版：不畫 3D 場景，只排兩台螢幕
   else { renderer.render(scene, camera); screen.render(camera); }
   for (const p of previews) {
@@ -1144,5 +1164,5 @@ jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropa
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) jumpBtn.addEventListener(ev, () => jumpBtn.classList.remove('press'));
 jumpBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 window.__hall = { sim: (n, dt = 1 / 60) => { // 測試用：不畫面、以固定時間步跑 n 幀的移動與裝備
-  for (let i = 0; i < n; i++) { updateMe(dt); me.avatar.root.position.set(me.pos.x, me.pos.y + (me.seat ? 0.55 : 0), me.pos.z); me.avatar.root.rotation.y = me.ry; gear.poseMe(); gear.frame(dt, clock.elapsedTime, remotes.values()); }
-}, gear, tvSet, get tvL() { return tvL; }, tScreens, get zoneWall() { return zoneWall; }, get zoneLab() { return zoneLab; }, labScreen, labTv, setMode, seatView, travel, seatOcc, checkVersion, get media() { return mediaState; }, screen, dock, me, cam, camera, scene, world, remotes, toggleSit, collide, groundAt, freeSpot, chat, jump: () => { jumpQueued = performance.now(); }, get ws() { return ws; }, get viewMode() { return viewMode; }, enterFull, exitFull };
+  for (let i = 0; i < n; i++) { updateMe(dt); me.avatar.root.position.set(me.pos.x, me.pos.y + (me.seat ? 0.55 : 0), me.pos.z); me.avatar.root.rotation.y = me.ry; gear.poseMe(); me.avatar.update(dt, me.speed, !!me.seat, clock.elapsedTime, false); horse.poseMe(dt, clock.elapsedTime); gear.frame(dt, clock.elapsedTime, remotes.values()); }
+}, gear, horse, guide, tvSet, get tvL() { return tvL; }, tScreens, get zoneWall() { return zoneWall; }, get zoneLab() { return zoneLab; }, labScreen, labTv, setMode, seatView, travel, seatOcc, checkVersion, get media() { return mediaState; }, screen, dock, me, cam, camera, scene, world, remotes, toggleSit, collide, groundAt, freeSpot, chat, jump: () => { jumpQueued = performance.now(); }, get ws() { return ws; }, get viewMode() { return viewMode; }, enterFull, exitFull };

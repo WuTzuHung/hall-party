@@ -18,7 +18,9 @@ export const POINTS = [
   { key: 'inner', name: '內城廣場', x: -146, y: 0.17, z: 15, area: 'wall' },
   { key: 'theater', name: '觀影館', x: -170.5, y: 0.15, z: 15, area: 'wall' },
   { key: 'tfront', name: '雙螢幕前', x: -191, y: 0.15, z: 15, area: 'wall' },
-  { key: 'armory', name: '裝備庫', x: -76.6, y: 0.15, z: 6.1, area: 'wall' },
+  { key: 'armory', name: '裝備庫', x: -76.6, y: 0.15, z: 6.1, area: 'wall', icon: 'gear', ry: Math.PI / 2 },
+  { key: 'training', name: '訓練場', x: -154.5, y: 0.15, z: -62.5, area: 'wall', ry: Math.PI },
+  { key: 'stable', name: '馬廄', x: -80.2, y: 0.15, z: 26, area: 'wall', icon: 'horse', ry: Math.PI / 2 },
   // 研究所（街道東段的秋葉原老樓）
   { key: 'labshop', name: '電視店門口', x: 71, y: 0.15, z: 3.2, area: 'lab', ry: Math.PI },
   { key: 'labdoor', name: '研究所玄關', x: 67.9, y: 3.6, z: -7.3, area: 'lab', ry: Math.PI / 2 },
@@ -601,6 +603,7 @@ export function initTravel({ scene, hud, isTouch, toast, send, me, getAvatar, pl
     }
     if (vis(HOME)) drawHome(g, ...PX(HOME.x, HOME.z), r0);
     POINTS.forEach((p, i) => { if (vis(p)) drawWaypoint(g, ...PX(p.x, p.z), r0, picking && !cd, cd, t + i * 0.4); });
+    POINTS.forEach((p) => { if (p.icon && vis(p)) drawIcon(g, ...PX(p.x, p.z), p.icon, picking, t); });
     // 其他玩家
     for (const [id, av] of avatarsIter()) {
       const p = av.root.position; if (areaOf(p.x) !== view) continue;
@@ -626,6 +629,25 @@ export function initTravel({ scene, hud, isTouch, toast, send, me, getAvatar, pl
     g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 3;
     g.fillStyle = me.color === 'blue' ? '#bfe0ff' : '#ffd0e0'; g.strokeStyle = '#fff6dc'; g.lineWidth = 1.2;
     g.beginPath(); g.moveTo(5.5, 0); g.lineTo(-3.5, 3.6); g.lineTo(-1.8, 0); g.lineTo(-3.5, -3.6); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+  }
+  // 裝備庫／馬廄的圖示（一直顯示，方便找）：金色圓章＋簡筆圖案
+  function drawIcon(g, x, y, kind, big, t) {
+    const R = big ? 8.5 : 7, cx = x + (big ? 0 : 0), cy = y - R - 5 + Math.sin(t * 2.2) * 0.8;
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 3;
+    g.fillStyle = kind === 'gear' ? 'rgba(242,207,122,0.95)' : 'rgba(233,185,138,0.95)';
+    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(cx - 3, cy + R - 1); g.lineTo(cx + 3, cy + R - 1); g.lineTo(cx, cy + R + 4); g.closePath(); g.fill();
+    g.shadowBlur = 0; g.strokeStyle = '#2a1a0c'; g.fillStyle = '#2a1a0c'; g.lineWidth = 1.3; g.lineCap = 'round'; g.lineJoin = 'round';
+    const k = R / 7;
+    if (kind === 'gear') { // 兩把交叉的刀刃
+      for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx - 4.2 * k * s, cy + 4.2 * k); g.lineTo(cx + 4.2 * k * s, cy - 4.2 * k); g.stroke(); g.beginPath(); g.moveTo(cx - 4.6 * k * s, cy + 2.2 * k); g.lineTo(cx - 2.2 * k * s, cy + 4.6 * k); g.stroke(); }
+    } else { // 馬頭側影
+      g.beginPath();
+      g.moveTo(cx - 3.6 * k, cy + 4.8 * k); g.lineTo(cx - 3.2 * k, cy - 1.5 * k); g.lineTo(cx - 1.2 * k, cy - 4.6 * k); g.lineTo(cx - 0.6 * k, cy - 5.6 * k); g.lineTo(cx + 0.2 * k, cy - 4.4 * k);
+      g.lineTo(cx + 4.8 * k, cy + 0.6 * k); g.lineTo(cx + 4.0 * k, cy + 2.0 * k); g.lineTo(cx + 1.0 * k, cy + 0.4 * k); g.lineTo(cx + 1.6 * k, cy + 4.8 * k); g.closePath(); g.fill();
+    }
     g.restore();
   }
   let avatarsIter = () => [];

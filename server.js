@@ -306,6 +306,10 @@ const seats = new Map(); // seatIndex -> player id（一人一椅，伺服器為
 const GEAR_MAX = 6;
 const ARMORY = { x: -75.6, z: 6.1 }; // 借用／歸還要站在裝備庫附近
 const gears = new Map(); // slot -> player id
+// 馬：城牆區馬廄的六匹馬，一人一匹；牽馬要在馬廄附近，下馬在哪裡都可以（馬自己回馬廄）；離線自動歸還
+const HORSE_MAX = 6;
+const STABLE = { x: -77.4, z: 26 };
+const horses = new Map(); // slot -> player id
 let nextId = 1;
 
 const connectedCount = () => { let n = 0; for (const p of players.values()) if (p.ws) n++; return n; };
@@ -339,6 +343,10 @@ function broadcastSeats() { broadcast({ t: 'seats', s: seatList() }); }
 const gearList = () => [...gears.entries()];
 function broadcastGears() { broadcast({ t: 'gears', s: gearList() }); }
 function freeGearOf(id) { let c = false; for (const [i, pid] of gears) if (pid === id) { gears.delete(i); c = true; } return c; }
+const horseList = () => [...horses.entries()];
+function broadcastHorses() { broadcast({ t: 'horses', s: horseList() }); }
+function freeHorseOf(id) { let c = false; for (const [i, pid] of horses) if (pid === id) { horses.delete(i); c = true; } return c; }
+const nearStable = (p) => Math.hypot(p.x - STABLE.x, p.z - STABLE.z) < 9;
 const nearArmory = (p) => Math.hypot(p.x - ARMORY.x, p.z - ARMORY.z) < 7;
 // 位置訊息裡的裝備狀態：[旗標, 左勾 x,y,z, 右勾 x,y,z, 貼牆法線 nx, nz]
 function cleanGear(g) {
@@ -376,7 +384,7 @@ function admit(ws) {
   ws._playerId = p.id;
   send(ws, {
     t: 'welcome', id: p.id, name, serverTime: Date.now(), media: publicMedia(), video: publicVideo(), max: state.maxUsers,
-    token: signToken(uid), version: VERSION, seats: seatList(), gears: gearList(), lights: state.lights, tlights: state.tlights, llights: state.llights,
+    token: signToken(uid), version: VERSION, seats: seatList(), gears: gearList(), horses: horseList(), lights: state.lights, tlights: state.tlights, llights: state.llights,
     players: [...players.values()].filter(o => o.id !== p.id && o.ws).map(o => ({ id: o.id, c: o.color, n: o.name, x: o.x, y: o.y, z: o.z, ry: o.ry, a: o.anim, g: o.g || 0 })),
   });
   broadcast({ t: 'join', id: p.id, c: p.color, n: name, x: p.x, y: p.y, z: p.z, ry: p.ry }, ws);
@@ -397,6 +405,7 @@ function dropPlayer(p) {
   players.delete(p.id); if (byUid.get(p.uid) === p) byUid.delete(p.uid);
   if (freeSeatsOf(p.id)) broadcastSeats();
   if (freeGearOf(p.id)) broadcastGears();
+  if (freeHorseOf(p.id)) broadcastHorses();
 }
 
 // ---------- HTTP ----------
@@ -751,6 +760,16 @@ wss.on('connection', (ws) => {
       const owner = gears.get(i);
       if (owner && owner !== p.id && players.has(owner)) return send(ws, { t: 'gearNo', why: 'taken', slot: i });
       gears.set(i, p.id); send(ws, { t: 'gearOk', slot: i }); broadcastGears();
+    } else if (m.t === 'horse') {
+      // 牽馬（take: 格位）要在馬廄附近；下馬（ret）在哪裡都可以
+      if (m.ret) { if (freeHorseOf(p.id)) broadcastHorses(); send(ws, { t: 'horseOk', slot: -1 }); return; }
+      if (!nearStable(p)) return send(ws, { t: 'horseNo', why: 'far' });
+      const i = int(m.take);
+      if (!(i >= 0 && i < HORSE_MAX)) return send(ws, { t: 'horseNo', why: 'bad' });
+      for (const [k, pid] of horses) if (pid === p.id) return send(ws, { t: 'horseOk', slot: k });
+      const owner = horses.get(i);
+      if (owner && owner !== p.id && players.has(owner)) return send(ws, { t: 'horseNo', why: 'taken', slot: i });
+      horses.set(i, p.id); send(ws, { t: 'horseOk', slot: i }); broadcastHorses();
     } else if (m.t === 'stand') {
       if (freeSeatsOf(p.id)) broadcastSeats();
     } else if (m.t === 'fx') {
