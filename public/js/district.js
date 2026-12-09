@@ -80,6 +80,7 @@ export function buildWallDistrict(api, scene, anim, q) {
   innerYard(scene);
   titanStatues(scene, q);
   armory(scene);
+  stable(scene);
   W.onLights((e) => { if (!W.zone.wall) return; LAMP = e; for (const g of LAMP_GLOWS) { g.material.opacity = 0.22 * e; g.visible = e > 0.02; } });
   theaterHooks();
   // 火光閃爍（只在城牆區時更新，省效能）
@@ -100,6 +101,11 @@ export function buildWallDistrict(api, scene, anim, q) {
   });
   return { lights: LIGHTS, rings: RINGS.map((R) => ({ x: RC.x, z: RC.z, R: R.R, L: R.L, h: R.h, t: RING_T / 2 + RING_FOOT, top: RING_T / 2, gx0: R.x0, gx1: R.x1 })), hooks: HOOK_BOXES, ral: { x: TFOCUS.x + 0.25, y: TFOCUS.y, z: TFOCUS.z, w: TFOCUS.w, h: TFOCUS.h } };
 }
+// 馬廄（外城廣場，第一道城門內側、裝備庫對面的城牆下）：六個馬房，馬頭朝廣場（-x）；馬本身由 horse.js 依借用狀態顯示
+export const STABLE = {
+  x0: -78.4, x1: -73.6, z0: 20.4, z1: 31.6, stand: { x: -79.6, z: 26 },
+  slots: Array.from({ length: 6 }, (_, i) => ({ x: -75.85, z: 21.33 + i * 1.86, ry: -Math.PI / 2 })),
+};
 
 // ---------- 材質 ----------
 function makeMats(q) {
@@ -517,6 +523,61 @@ function armory(scene) {
   W.walls.push({ x0: -74.2, x1: -72, z0: z0, z1: z1, y0: 0, y1: 3.5 });
 }
 
+// 馬廄：靠城牆的木造棚，六個馬房（矮隔板、飼料槽、草架），前方拴馬欄杆；招牌「馬廄」
+function stable(scene) {
+  const S = STABLE, xw = -73.4, xf = S.x0, z0 = S.z0, z1 = S.z1, SP = 1.86;
+  // 背板（木板牆）＋橫檔
+  box(xw - 0.14, 0.15, z0, xw, 3.6, z1, 'oak');
+  for (const y of [0.5, 1.6, 3.3]) box(xw - 0.22, y, z0, xw - 0.14, y + 0.16, z1, 'oakDark');
+  // 地面：鋪稻草的木地板
+  box(xf + 0.3, 0.05, z0, xw - 0.14, 0.12, z1, 'oakDark');
+  for (let i = 0; i < 26; i++) { const z = z0 + 0.3 + ((i * 7.3) % 10.6), x = xw - 0.5 - ((i * 3.1) % 3.2); const st = new THREE.BoxGeometry(0.9, 0.04, 0.5); P(st, { x, y: 0.14, z, ry: i * 0.9 }); add(st, 'straw'); }
+  // 隔板（矮木板＋立柱）、每格後方的飼料槽與草架
+  for (let i = 0; i <= 6; i++) {
+    const z = z0 + i * SP;
+    box(xw - 3.4, 0.12, z - 0.05, xw - 0.14, 1.3, z + 0.05, 'oak');
+    box(xw - 3.5, 0.12, z - 0.09, xw - 3.32, 2.2, z + 0.09, 'oakDark');
+    box(xw - 3.45, 1.24, z - 0.08, xw - 0.14, 1.36, z + 0.08, 'oakDark');
+    W.walls.push({ x0: xw - 3.5, x1: xw, z0: z - 0.1, z1: z + 0.1, y0: 0, y1: 1.3 });
+  }
+  S.slots.forEach((sl, i) => {
+    box(xw - 0.75, 0.75, sl.z - 0.55, xw - 0.14, 1.05, sl.z + 0.55, 'oakDark'); // 飼料槽
+    box(xw - 0.7, 0.95, sl.z - 0.5, xw - 0.2, 1.02, sl.z + 0.5, 'straw');
+    for (let k = 0; k < 6; k++) box(xw - 0.56, 1.7, sl.z - 0.5 + k * 0.2, xw - 0.52, 2.35, sl.z - 0.48 + k * 0.2, 'iron'); // 草架鐵條
+    box(xw - 0.5, 1.72, sl.z - 0.42, xw - 0.2, 2.2, sl.z + 0.42, 'straw'); // 草架裡的乾草
+    // 黃銅編號牌
+    box(xw - 0.22, 2.55, sl.z - 0.15, xw - 0.2, 2.75, sl.z + 0.15, 'brass');
+  });
+  // 前方立柱＋橫樑＋斜屋頂（靠牆那端較高）
+  for (const z of [z0 - 0.2, (z0 + z1) / 2, z1 + 0.2]) { box(xf - 0.12, 0.12, z - 0.12, xf + 0.12, 4.1, z + 0.12, 'oakDark'); box(xf - 0.2, 0.05, z - 0.2, xf + 0.2, 0.4, z + 0.2, 'hStone'); W.walls.push({ x0: xf - 0.2, x1: xf + 0.2, z0: z - 0.2, z1: z + 0.2, y0: 0, y1: 3.5 }); }
+  box(xf - 0.16, 3.92, z0 - 0.45, xf + 0.16, 4.18, z1 + 0.45, 'oakDark');
+  const run = -72 - (xf - 0.5), fall = 1.0, ang = Math.atan2(fall, run), len = Math.hypot(run, fall);
+  const rf = new THREE.BoxGeometry(len + 0.1, 0.14, z1 - z0 + 1.3); P(rf, { x: (-72 + xf - 0.5) / 2, y: 4.25 + fall / 2 + 0.05, z: (z0 + z1) / 2, rz: -ang }); add(rf, 'roofWood');
+  for (let z = z0 - 0.3; z <= z1 + 0.31; z += 1.4) { const b = new THREE.BoxGeometry(len, 0.12, 0.1); P(b, { x: (-72 + xf - 0.5) / 2, y: 4.12 + fall / 2, z, rz: -ang }); add(b, 'oakDark'); }
+  HOOK_BOXES.push({ x0: xf - 0.5, x1: -72, z0: z0 - 0.65, z1: z1 + 0.65, y0: 3.9, y1: 4.9 });
+  // 前方的拴馬欄杆（兩段，中間留出入口）
+  for (const [za, zb] of [[z0 + 0.2, (z0 + z1) / 2 - 1.4], [(z0 + z1) / 2 + 1.4, z1 - 0.2]]) {
+    box(xf - 0.95, 0.95, za, xf - 0.85, 1.05, zb, 'oak');
+    for (const z of [za, zb]) box(xf - 0.96, 0.05, z - 0.06, xf - 0.84, 1.08, z + 0.06, 'oakDark');
+  }
+  // 招牌：馬廄（面向廣場）
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.78), new THREE.MeshStandardMaterial({ map: T.textTexture([{ t: '馬　廄', font: '700 150px "Noto Serif TC", "PMingLiU", serif' }], { w: 1100, h: 330, font: '700 150px "Noto Serif TC", serif', color: '#ecd9a6', letter: 26, bg: '#3a2617', border: '#b8954a', fit: 960 }), roughness: 0.85 }));
+  sign.position.set(xf - 0.2, 3.5, (z0 + z1) / 2); sign.rotation.y = -Math.PI / 2; scene.add(sign);
+  // 吊燈籠
+  for (const lz of [z0 + 2.8, z1 - 2.8]) {
+    const lx = xf + 0.35;
+    box(lx - 0.02, 3.4, lz - 0.02, lx + 0.02, 3.92, lz + 0.02, 'iron');
+    box(lx - 0.17, 2.95, lz - 0.17, lx + 0.17, 3.4, lz + 0.17, 'glassHouse');
+    W.glow(scene, lx, 3.18, lz, 2.6, 0xffc070, 0.6);
+  }
+  LIGHTS.push({ x: xf + 0.4, y: 3.1, z: (z0 + z1) / 2, d: 18, off: [0xffb46a, 34], on: [0xffb46a, 34], flick: 0.2 });
+  // 水桶、乾草捆
+  W.cyl(0.28, 0.24, 0.42, xf - 0.5, 0.05, z0 - 0.7, 'oak', 12);
+  for (const [x, z] of [[xf - 0.4, z1 + 0.9], [xf - 1.4, z1 + 1.0]]) { box(x - 0.45, 0.05, z - 0.3, x + 0.45, 0.6, z + 0.3, 'straw'); W.walls.push({ x0: x - 0.45, x1: x + 0.45, z0: z - 0.3, z1: z + 0.3, y0: 0, y1: 0.6 }); }
+  // 碰撞：靠牆的飼料槽一帶
+  W.walls.push({ x0: xw - 0.8, x1: -72, z0, z1, y0: 0, y1: 3.5 });
+}
+
 // 外城與中城的田野：麥田、草垛、樹、木柵欄、農舍（三圈之間空著的地方）
 // 城外圍的農舍（外城的北、南、西）：[x0, x1, 正面 z, 朝向, 高, 編號]
 const FARMS = [[-182, -174.5, -68, 1, 9.5, 12], [-201, -193, -64, 1, 10.5, 13], [-182, -174.5, 98, -1, 10, 14], [-158, -150.5, 92, -1, 9, 15], [-266, -258.5, 22, 1, 9.8, 16]];
@@ -912,12 +973,12 @@ function plaza(scene) {
     for (const s of [-1, 1]) { const rf = new THREE.BoxGeometry(2.6, 0.08, 1.2); P(rf, { x, y: 3.65, z: z + s * 0.42, rx: s * 0.75 }); add(rf, 'tileR'); }
     W.walls.push({ x0: x - 1.35, x1: x + 1.35, z0: z - 1.35, z1: z + 1.35, y0: 0, y1: 1.8 });
   }
-  for (const [x, z] of [[-77, 9.4], [-77, 20.6], [-93, 9.4], [-93, 20.6]]) lantern(scene, x, z);
+  for (const [x, z] of [[-77, 9.4], [-79.2, 19.9], [-93, 9.4], [-93, 20.6]]) lantern(scene, x, z);
   LIGHTS.push({ x: -85, y: 4.4, z: 9.4, d: 22, off: [0xffb46a, 40], on: [0xffb46a, 40], flick: 0.2 });
   LIGHTS.push({ x: -85, y: 4.4, z: 20.6, d: 22, off: [0xffb46a, 40], on: [0xffb46a, 40], flick: 0.2 });
   // 推車、木桶、木箱、乾草
   {
-    const x = -80, z = 29.4;
+    const x = -91, z = 29.4;
     box(x - 1.4, 0.75, z - 0.75, x + 1.4, 0.85, z + 0.75, 'oak');
     for (const s of [-1, 1]) box(x - 1.4, 0.85, z + s * 0.72 - 0.04, x + 1.4, 1.3, z + s * 0.72 + 0.04, 'oak');
     box(x - 1.44, 0.85, z - 0.75, x - 1.36, 1.3, z + 0.75, 'oak');

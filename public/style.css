@@ -574,6 +574,31 @@ body.my-open #chat-feed{opacity:.35}
   padding:13px 22px;border-radius:999px;border:1px solid var(--gold);background:linear-gradient(180deg,rgba(246,220,149,.95),rgba(212,167,72,.95));
   color:#1b1206;font-weight:900;font-size:15px;letter-spacing:.12em;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap}
 body.touch #btn-gear{bottom:max(196px,calc(env(safe-area-inset-bottom) + 184px))}
+/* 馬：牽馬／下馬按鈕（與裝備按鈕同位置；騎乘中縮到右下角） */
+#btn-horse{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;pointer-events:auto;
+  padding:13px 22px;border-radius:999px;border:1px solid #e9b98a;background:linear-gradient(180deg,rgba(240,206,160,.96),rgba(190,128,72,.96));
+  color:#1b1206;font-weight:900;font-size:15px;letter-spacing:.12em;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap}
+#btn-horse.riding{left:auto;right:18px;transform:none;bottom:18px;padding:10px 18px;font-size:13px;background:rgba(28,20,12,.78);color:#f3d9b4;backdrop-filter:blur(6px)}
+body.touch #btn-horse{bottom:max(196px,calc(env(safe-area-inset-bottom) + 184px))}
+body.touch #btn-horse.riding{right:auto;left:50%;transform:translateX(-50%);bottom:max(150px,calc(env(safe-area-inset-bottom) + 140px))}
+/* 城牆區教學卡（靠近裝備庫／馬廄時出現） */
+#guide-card{position:absolute;right:18px;top:50%;transform:translateY(-50%);width:300px;pointer-events:auto;z-index:6;
+  padding:16px 18px 14px;border-radius:16px;border:1px solid var(--gc,#f2cf7a);background:rgba(22,16,10,.84);backdrop-filter:blur(10px);
+  color:#f6ead2;box-shadow:0 14px 40px rgba(0,0,0,.45);font-size:13px;line-height:1.45;animation:gcIn .35s ease}
+#guide-card.hidden{display:none}
+@keyframes gcIn{from{opacity:0;transform:translate(14px,-50%)}to{opacity:1;transform:translateY(-50%)}}
+#guide-card .gc-k{font-size:10.5px;letter-spacing:.22em;color:var(--gc,#f2cf7a);opacity:.9}
+#guide-card h3{margin:3px 0 10px;font-size:17px;letter-spacing:.06em;color:#fff3d6}
+#guide-card ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+#guide-card li{display:grid;grid-template-columns:auto 1fr;gap:9px;align-items:start}
+#guide-card kbd{font:700 11.5px/1 inherit;font-family:inherit;padding:5px 7px;border-radius:6px;border:1px solid rgba(255,230,180,.45);background:rgba(255,230,180,.12);color:#ffe6b8;white-space:nowrap}
+#guide-card p{margin:10px 0 10px;font-size:12px;color:rgba(246,234,210,.7)}
+#guide-card .gc-go{width:100%;padding:10px;border-radius:999px;border:1px solid var(--gc,#f2cf7a);background:var(--gc,#f2cf7a);color:#1b1206;font-weight:900;letter-spacing:.1em;cursor:pointer}
+#guide-card .gc-x{position:absolute;right:8px;top:6px;width:28px;height:28px;border:0;background:none;color:rgba(255,240,210,.7);font-size:20px;cursor:pointer}
+body.touch #guide-card{top:auto;bottom:auto;top:max(64px,calc(env(safe-area-inset-top) + 58px));transform:none;right:10px;width:min(270px,calc(100vw - 180px));font-size:12px;padding:12px 14px 10px;animation:none}
+body.touch #guide-card h3{font-size:15px;margin-bottom:7px}
+body.touch #guide-card ul{gap:5px}
+body.touch #guide-card .gc-go{display:none}
 #odm-hud{position:absolute;inset:0;pointer-events:none}
 body.odm-on #crosshair{display:none}
 #odm-ret{position:absolute;left:50%;top:50%;width:46px;height:30px;margin:-15px 0 0 -23px;transition:transform .12s}
