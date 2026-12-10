@@ -10,6 +10,7 @@ import { initAdminDock } from './admin-dock.js';
 import { initOdm } from './odm.js';
 import { initHorses } from './horse.js';
 import { initGuide } from './guide.js';
+import { initFlares } from './flare.js';
 import { initTravel } from './travel.js';
 import { initMyScreen } from './myscreen.js';
 import { LABTV, LAB_ROOM, LAB_SHOP, LAB_EDGE, inLabRoom, inLabShop, onLabStairs } from './lab.js';
@@ -93,6 +94,7 @@ let viewMode = 'normal'; let bestD = 17; let bestL = 1.7; let savedSeatCam = nul
 let gear = null; // 立體機動裝置（odm.js，於下方初始化）
 let horse = null; // 馬（horse.js，於下方初始化）
 let guide = null; // 城牆區的指引與教學（guide.js）
+let flare = null; // 信號煙彈（flare.js）
 let joy = { active: false, x: 0, y: 0, id: null };
 let entered = false;
 
@@ -184,6 +186,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && travel.picking) { travel.setPick(false); return; }
   if (gear.key(e)) return;
   if (horse.key(e)) return;
+  if (flare.key(e)) return;
   if (e.code === 'KeyE' && !e.repeat) toggleSit();
   if (e.code === 'KeyR' && !e.repeat && zoneLab) { labTv.toggle(); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jumpQueued = performance.now(); }
@@ -688,6 +691,7 @@ function connect() {
       case 'seats': setSeatOcc(m.s); break;
       case 'gears': case 'gearOk': case 'gearNo': gear.onMsg(m); break;
       case 'horses': case 'horseOk': case 'horseNo': horse.onMsg(m); break;
+      case 'flare': flare.onMsg(m); break;
       case 'lights': applyLights(m.on); break;
       case 'tlights': applyTLights(m.on); break;
       case 'llights': applyLLights(m.on); break;
@@ -904,6 +908,7 @@ horse = initHorses({
   gearFlying: () => gear.flying, flush: () => { lastSend = 0; lastSent = ''; netSend(performance.now()); },
 });
 guide = initGuide({ scene, me, isTouch, hud: $('#hud'), gear, horse, toast, inTheater });
+flare = initFlares({ scene, me, isTouch, hud: $('#hud'), toast, send: wsSend, inTheater, camera });
 travel.setViewYaw(() => cam.yaw);
 function sendNow() { lastSend = 0; }
 function netSend(now) {
@@ -1132,7 +1137,7 @@ function frame() {
     const ra = r.air ? r.a - 6 : r.sitting ? 0 : r.a;
     r.av.update(dt, r.sitting ? 0 : Math.max(Math.min(ra, 2.2), moved * 0.5), r.sitting, t, r.air);
   }
-  if (entered) { gear.frame(dt, t, remotes.values()); horse.frame(dt, t, zoneWall); guide.frame(dt, t, zoneWall); }
+  if (entered) { gear.frame(dt, t, remotes.values()); horse.frame(dt, t, zoneWall); guide.frame(dt, t, zoneWall); flare.frame(dt, zoneWall); }
   if (viewMode === 'flat') tvFrame(); // 平面排版：不畫 3D 場景，只排兩台螢幕
   else { renderer.render(scene, camera); screen.render(camera); }
   for (const p of previews) {
@@ -1167,4 +1172,4 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) jumpBtn.addEven
 jumpBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 window.__hall = { sim: (n, dt = 1 / 60) => { // 測試用：不畫面、以固定時間步跑 n 幀的移動與裝備
   for (let i = 0; i < n; i++) { updateMe(dt); me.avatar.root.position.set(me.pos.x, me.pos.y + (me.seat ? 0.55 : 0), me.pos.z); me.avatar.root.rotation.y = me.ry; gear.poseMe(); me.avatar.update(dt, me.speed, !!me.seat, clock.elapsedTime, false); horse.poseMe(dt, clock.elapsedTime); gear.frame(dt, clock.elapsedTime, remotes.values()); }
-}, gear, horse, guide, tvSet, get tvL() { return tvL; }, tScreens, get zoneWall() { return zoneWall; }, get zoneLab() { return zoneLab; }, labScreen, labTv, setMode, seatView, travel, seatOcc, checkVersion, get media() { return mediaState; }, screen, dock, me, cam, camera, scene, world, remotes, toggleSit, collide, groundAt, freeSpot, chat, jump: () => { jumpQueued = performance.now(); }, get ws() { return ws; }, get viewMode() { return viewMode; }, enterFull, exitFull };
+}, gear, horse, guide, flare, tvSet, get tvL() { return tvL; }, tScreens, get zoneWall() { return zoneWall; }, get zoneLab() { return zoneLab; }, labScreen, labTv, setMode, seatView, travel, seatOcc, checkVersion, get media() { return mediaState; }, screen, dock, me, cam, camera, scene, world, remotes, toggleSit, collide, groundAt, freeSpot, chat, jump: () => { jumpQueued = performance.now(); }, get ws() { return ws; }, get viewMode() { return viewMode; }, enterFull, exitFull };

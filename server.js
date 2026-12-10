@@ -770,6 +770,15 @@ wss.on('connection', (ws) => {
       const owner = horses.get(i);
       if (owner && owner !== p.id && players.has(owner)) return send(ws, { t: 'horseNo', why: 'taken', slot: i });
       horses.set(i, p.id); send(ws, { t: 'horseOk', slot: i }); broadcastHorses();
+    } else if (m.t === 'flare') {
+      // 信號煙彈：城牆區才可以，每人 4 秒最多一發，轉發給所有其他人
+      const now = Date.now();
+      if (now - (ws._flare || 0) < 4000) return;
+      const f = (v, lim) => (Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
+      const x = f(m.x, 400), y = f(m.y, 120), z = f(m.z, 400), c = int(m.c);
+      if (!(x < -69) || !(c >= 0 && c <= 4)) return;
+      ws._flare = now;
+      broadcast({ t: 'flare', id: p.id, x, y, z, dx: f(m.dx, 1), dz: f(m.dz, 1), c }, ws);
     } else if (m.t === 'stand') {
       if (freeSeatsOf(p.id)) broadcastSeats();
     } else if (m.t === 'fx') {
