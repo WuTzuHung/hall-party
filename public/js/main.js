@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld, SPAWN, HALL, SCREEN } from './world.js';
 import { Avatar } from './avatar.js';
 import { BigScreen, ScreenLayer } from './screen.js';
-import { TSCREENS, TFOCUS, THEATER, inTheater, stepGates } from './district.js';
+import { TSCREENS, TFOCUS, THEATER, inTheater, stepGates, stepLift, liftGround, liftConstrain } from './district.js';
 import { tvLayout } from './tv-layout.js';
 import { initChat } from './chat.js';
 import { initAdminDock } from './admin-dock.js';
@@ -106,7 +106,8 @@ function groundAt(x, z, y) {
     const fy = f.y !== undefined ? f.y : f.ya + (f.yb - f.ya) * ((z - f.z0) / (f.z1 - f.z0));
     if (fy <= y + 0.55 && fy > best) best = fy;
   }
-  if (gear && gear.on) best = Math.max(best, gear.tops(x, z, y)); // 裝上立體機動裝置：屋頂、牆頂也站得上去
+  if (gear && (gear.on || y > 20)) best = Math.max(best, gear.tops(x, z, y)); // 裝上立體機動裝置：屋頂、牆頂也站得上去（搭昇降機上牆頂的人也能在牆頂走）
+  if (x < -72) best = Math.max(best, liftGround(x, z, y));
   return best === -Infinity ? 0 : best;
 }
 // 牆擋住玩家的條件：腳高於 y1 - st 就可以跨上去（st 預設 0.35；台階型方塊用 0.55，與地面自動跨階一致）
@@ -926,6 +927,7 @@ function updateMe(dt) {
   if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
   if (joy.active) { ix += joy.x; iz += joy.y; }
   if (viewMode === 'flat') { me.speed = 0; return; } // 平面觀看模式：角色留在原地
+  stepLift(dt, me.pos, gear.flying);
   if (gear.stepMe(dt)) { if (horse.riding) horse.dismount(true); if (travel.channeling) travel.interrupt(); return; } // 立體機動裝置飛行／貼牆中
   if (horse.riding) { // 騎馬：移動由馬接手（Shift／搖桿推到底＝襲步）
     const jq = performance.now() - jumpQueued < 160; if (jq) jumpQueued = -1e9;
@@ -954,7 +956,7 @@ function updateMe(dt) {
     sp = speed / 3.2 / airBoost;
   }
   me.speed += (sp - me.speed) * Math.min(1, dt * 10);
-  collide(me.pos); gear.afterWalk(me.pos);
+  collide(me.pos); gear.afterWalk(me.pos); liftConstrain(me.pos, false);
   const g = groundAt(me.pos.x, me.pos.z, me.pos.y);
   // 地面：往上的台階（≤0.55m）直接踩上去，腳不會陷進台階；往下 0.46m 以內（樓梯、觀賽席、舞台）快速貼回地面；更高的落差才自由落下
   if (me.vy > 0 || me.pos.y > g + (me.onGround ? 0.46 : 0.001)) {

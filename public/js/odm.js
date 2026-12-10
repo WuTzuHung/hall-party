@@ -6,12 +6,12 @@
 import * as THREE from 'three';
 import { radial } from './textures.js';
 import { buildGearModel, buildHookHead } from './gear-model.js';
-import { ARMORY } from './district.js';
+import { ARMORY, DEPOTS, liftExempt } from './district.js';
 
 const RANGE = 80; // 勾鎖射程
 const HOOK_OUT = 150, HOOK_BACK = 110; // 勾錨飛出／收回速度
 const GRAV = 20, REEL_A = 34, GAS_A = 30, GAS_FREE_A = 24, STEER_A = 9, VMAX = 46;
-const GAS_USE = 1 / 9, GAS_REGEN = 0.05; // 一罐瓦斯約可連續噴 9 秒；站在地上會慢慢回充，回到裝備庫補滿
+const GAS_USE = 1 / 9, GAS_REGEN = 0.05; // 一罐瓦斯約可連續噴 9 秒；站在地上會慢慢回充，回到裝備庫或補給所補滿
 const HIP = 0.47; // 勾鎖拉力作用點（腰）
 export const inGearZone = (x) => x < -69; // 只能在城牆區使用
 
@@ -94,11 +94,12 @@ export function initOdm(ctx) {
   }
   // 在牆頂步道上走路：兩側女兒牆擋住（飛行時不擋）
   function afterWalk(p) {
-    if (!S.on || S.fly) return;
+    if (S.fly || (!S.on && p.y < 20)) return; // 沒裝備的人搭昇降機上牆頂也一樣被女兒牆擋住
     for (const g of rings()) {
       if (p.y < g.h - 0.3) continue;
       const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz), lim = g.top - 0.82;
       if (gateGap(g, dx, dz)) { // 城門那段直牆
+        if (liftExempt(p)) continue; // 昇降機跳板
         if (Math.abs(d - g.R) < g.top + 1 || (p.x > g.gx0 - 1 && p.x < g.gx1 + 1)) p.x = Math.max(g.gx0 + 0.82, Math.min(g.gx1 - 0.82, p.x));
         continue;
       }
@@ -433,6 +434,7 @@ export function initOdm(ctx) {
   });
   const showRack = () => rack.forEach((g, i) => { g.visible = !occ.has(i); });
   showRack();
+  const nearDepot = () => DEPOTS.some((d) => Math.hypot(me.pos.x - d.x, me.pos.z - d.z) < d.r && Math.abs(me.pos.y - d.y) < 3); // 補給所
   const nearRack = () => { const A = ARMORY; return me.pos.x > A.x0 - 0.6 && me.pos.x < A.x1 && me.pos.z > A.z0 && me.pos.z < A.z1 && me.pos.y < 1.5; };
   let pending = false;
   function toggleGear() {
@@ -549,7 +551,7 @@ export function initOdm(ctx) {
         if (H.s) drawRope(myRopes[i], _la, H.head, H.wob, t, i * 3); else hideRope(myRopes[i]);
       });
       if (S.gasOn && (S.fly)) gasPuffs(me.avatar, _t.copy(S.v).lengthSq() > 1 ? _t.normalize() : UP, dt);
-      if (nearRack() && S.gas < 1) { S.gas = 1; if (performance.now() - S.refillMsg > 8000) { S.refillMsg = performance.now(); toast('瓦斯已補滿'); } }
+      if ((nearRack() || nearDepot()) && S.gas < 1) { S.gas = 1; if (performance.now() - S.refillMsg > 8000) { S.refillMsg = performance.now(); toast('瓦斯已補滿'); } }
     }
     // 其他玩家的勾鎖
     for (const r of remotes) {
