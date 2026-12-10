@@ -20,6 +20,9 @@ export const POINTS = [
   { key: 'tfront', name: '雙螢幕前', x: -191, y: 0.15, z: 15, area: 'wall' },
   { key: 'armory', name: '裝備庫', x: -76.6, y: 0.15, z: 6.1, area: 'wall', icon: 'gear', ry: Math.PI / 2 },
   { key: 'training', name: '訓練場', x: -154.5, y: 0.15, z: -62.5, area: 'wall', ry: Math.PI },
+  { key: 'lift', name: '昇降機', x: -78.4, y: 0.15, z: -1.3, area: 'wall', ry: Math.PI / 2 },
+  { key: 'depot', name: '補給所', x: -266, y: 0.2, z: 6.5, area: 'wall', ry: Math.PI },
+  { key: 'forest', name: '巨木森林', x: -310, y: 0.15, z: 15, area: 'wall', ry: -Math.PI / 2 },
   { key: 'stable', name: '馬廄', x: -80.2, y: 0.15, z: 26, area: 'wall', icon: 'horse', ry: Math.PI / 2 },
   // 研究所（街道東段的秋葉原老樓）
   { key: 'labshop', name: '電視店門口', x: 71, y: 0.15, z: 3.2, area: 'lab', ry: Math.PI },

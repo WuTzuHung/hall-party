@@ -309,3 +309,32 @@ export function foliage({ size = 512, seedN = 141, base = [72, 96, 44] } = {}) {
   }
   return toTex(c);
 }
+// 巨木樹皮：縱向深裂的灰褐色樹皮（可上下左右無縫）
+export function bark({ size = 512, seedN = 151, base = [92, 76, 60] } = {}) {
+  setSeed(seedN);
+  const c = canvas(size);
+  const ctx = pixelFill(c, (x, y) => {
+    const u = x / size, v = y / size;
+    const w = fbm(u * 2, v * 2, 2, 4) * 0.6; // 裂紋沿縱向彎曲
+    const ridge = Math.abs(Math.sin((u * 14 + w * 2.2) * Math.PI));
+    const crack = Math.pow(1 - ridge, 6);
+    const n = fbm(u * 24, v * 6, 6, 3);
+    const k = 0.62 + n * 0.45 - crack * 0.55;
+    const moss = Math.max(0, fbm(u * 5 + 3, v * 5, 5, 3) - 0.62) * 1.6;
+    return [clamp(base[0] * k - moss * 30), clamp(base[1] * k + moss * 18), clamp(base[2] * k - moss * 20)];
+  });
+  return toTex(c);
+}
+// 運河水面：深綠藍、細碎波紋的反光
+export function water({ size = 512, seedN = 161 } = {}) {
+  setSeed(seedN);
+  const c = canvas(size);
+  const ctx = pixelFill(c, (x, y) => { const n = fbm(x / size * 6, y / size * 3, 3, 4); const k = 0.75 + n * 0.4; return [38 * k, 70 * k, 74 * k]; });
+  for (let i = 0; i < 900; i++) {
+    const x = rand() * size, y = rand() * size, L = 6 + rand() * 22;
+    ctx.strokeStyle = `rgba(${170 + rand() * 60},${200 + rand() * 40},${200 + rand() * 40},${0.08 + rand() * 0.18})`;
+    ctx.lineWidth = 1 + rand() * 1.5;
+    for (const [ox, oy] of [[0, 0], [-size, 0], [0, -size], [-size, -size]]) { const X = x + ox, Y = y + oy; if (X < -30 || Y < -4) continue; ctx.beginPath(); ctx.moveTo(X, Y); ctx.quadraticCurveTo(X + L / 2, Y - 1.5, X + L, Y); ctx.stroke(); }
+  }
+  return toTex(c);
+}

@@ -82,6 +82,11 @@ export function buildWallDistrict(api, scene, anim, q) {
   armory(scene);
   stable(scene);
   trainingGround(scene);
+  wallLift(scene);
+  canal(scene, anim);
+  supplyDepot(scene, -266, -3);
+  wallCache(scene, Math.PI);
+  giantForest(scene);
   wallTitanFace(scene);
   W.onLights((e) => { if (!W.zone.wall) return; LAMP = e; for (const g of LAMP_GLOWS) { g.material.opacity = 0.22 * e; g.visible = e > 0.02; } });
   theaterHooks();
@@ -129,6 +134,8 @@ function makeMats(q) {
   // 紅色魚鱗瓦（城鎮屋頂）兩種色調、尖塔用的深灰石板瓦
   const tileR = TW.slate({ base: [172, 86, 58], seedN: 73 }), tileR2 = TW.slate({ base: [146, 70, 50], seedN: 74 }), spire = TW.slate({ base: [70, 74, 80], seedN: 75, cols: 10, rows: 14 });
   const earth = aotTex('meadow.jpg', true); // Codex 生成的牧草地
+  const gBarkT = TW.bark({}); gBarkT.anisotropy = aniso;
+  WATER_T = TW.water({});
   const leafT = TW.foliage({}), leafT2 = TW.foliage({ seedN: 142, base: [58, 80, 38] });
   for (const t of [wallStone, hallStone, hallStoneIn, trim, cob, oak, oakDark, roofBoards, slate, flag, plaster, plasterW, plasterO, tileR, tileR2, spire, earth]) t.anisotropy = aniso;
   const ban = TW.banner({ seedN: 91 }), banR = TW.banner({ field: '#5b1f22', seedN: 92 });
@@ -173,6 +180,12 @@ function makeMats(q) {
     leaf: { mat: std({ map: leafT, roughness: 0.95, emissive: 0xffffff, emissiveMap: leafT, emissiveIntensity: 0.12 }), tile: 2.2 },
     leafD: { mat: std({ map: leafT2, roughness: 0.95, emissive: 0xffffff, emissiveMap: leafT2, emissiveIntensity: 0.12 }), tile: 2.2 },
     bark: { mat: std({ color: 0x4a3a2c, roughness: 1 }) },
+    gBark: { mat: std({ map: gBarkT, roughness: 0.95, emissive: 0xffffff, emissiveMap: gBarkT, emissiveIntensity: 0.12 }), tile: 3.2 },
+    brStone: { mat: std({ map: hallStone, roughness: 0.9, emissive: 0xffffff, emissiveMap: hallStone, emissiveIntensity: 0.14 }), tile: 4 },
+    moss: { mat: std({ color: 0x3d4a26, roughness: 1, emissive: 0x0b0f06 }) },
+    tankIron: { mat: std({ color: 0x5c615f, roughness: 0.4, metalness: 0.55, emissive: 0x101212 }) },
+    tankBrass: { mat: std({ color: 0xa8843e, roughness: 0.35, metalness: 0.85, emissive: 0x1a1206 }) },
+    tileRn: { mat: std({ map: tileR, roughness: 0.75, emissive: 0xffffff, emissiveMap: tileR, emissiveIntensity: 0.12 }), tile: 2.6 },
     field: { mat: std({ color: 0x5d5a33, roughness: 1 }) },
     fieldG: { mat: std({ color: 0x4b5a2e, roughness: 1 }) },
     canvasC: { mat: std({ color: 0xcbbd9c, roughness: 1, side: THREE.DoubleSide }) },
@@ -285,9 +298,9 @@ function barrel(x, y, z, r = 0.38, h = 0.95) {
   for (const f of [0.14, 0.86]) { const hoop = new THREE.TorusGeometry(r * (1 + 0.12 * (1 - (f * 2 - 1) ** 2)) + 0.008, 0.016, 4, 20); P(hoop, { x, y: y + h * f, z, rx: Math.PI / 2 }); add(hoop, 'iron'); }
   W.walls.push({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: y, y1: y + 1.6 });
 }
-function crate(x, y, z, s = 0.8, ry = 0) {
-  add(P(new THREE.BoxGeometry(s, s, s), { x, y: y + s / 2, z, ry }), 'oak');
-  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) add(P(new THREE.BoxGeometry(0.06, s + 0.01, 0.06), { x: x + (a * Math.cos(ry) + b * Math.sin(ry)) * s / 2, y: y + s / 2, z: z + (-a * Math.sin(ry) + b * Math.cos(ry)) * s / 2, ry }), 'oakDark');
+function crate(x, y, z, s = 0.8, ry = 0, k = 'oak', kd = 'oakDark') {
+  add(P(new THREE.BoxGeometry(s, s, s), { x, y: y + s / 2, z, ry }), k);
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) add(P(new THREE.BoxGeometry(0.06, s + 0.01, 0.06), { x: x + (a * Math.cos(ry) + b * Math.sin(ry)) * s / 2, y: y + s / 2, z: z + (-a * Math.sin(ry) + b * Math.cos(ry)) * s / 2, ry }), kd);
   W.walls.push({ x0: x - s * 0.6, x1: x + s * 0.6, z0: z - s * 0.6, z1: z + s * 0.6, y0: y, y1: y + Math.max(1.6, s) });
 }
 
@@ -313,7 +326,12 @@ function shifted(scene, dx, fn) {
 // 城內的地面（三層城牆都在上面）
 function ground() {
   const D = DISTRICT;
-  box(D.x0 - 30, -0.3, D.z0 - 30, -66, 0.05, D.z1 + 30, 'earth');
+  // 地面（往西延伸到牆外的巨木森林）；運河的位置挖空
+  const X0 = FOREST.x0 - 10, Z0 = D.z0 - 30, Z1 = D.z1 + 30, cz0 = CANAL.z0 - 0.5, cz1 = CANAL.z1 + 0.5;
+  box(X0, -0.3, Z0, -66, 0.05, cz0, 'earth'); box(X0, -0.3, cz1, -66, 0.05, Z1, 'earth');
+  let gx = X0;
+  for (const [a, b] of CANAL.segs) { box(gx, -0.3, cz0, a, 0.05, cz1, 'earth'); gx = b; }
+  box(gx, -0.3, cz0, -66, 0.05, cz1, 'earth');
   // 外城牆以外（街道兩側看不到的地方）也擋住，維持原本街道的邊界
   W.solidOnly(-72, -1, D.z0 - 30, -66, 60, RC.z - RINGS[0].L);
   W.solidOnly(-72, -1, RC.z + RINGS[0].L, -66, 60, D.z1 + 30);
@@ -669,7 +687,9 @@ function trainingGround(scene) {
 
 // 外城與中城的田野：麥田、草垛、樹、木柵欄、農舍（三圈之間空著的地方）
 // 城外圍的農舍（外城的北、南、西）：[x0, x1, 正面 z, 朝向, 高, 編號]
-const FARMS = [[-182, -174.5, -68, 1, 9.5, 12], [-201, -193, -64, 1, 10.5, 13], [-182, -174.5, 98, -1, 10, 14], [-158, -150.5, 92, -1, 9, 15], [-266, -258.5, 22, 1, 9.8, 16]];
+const FARMS = [[-182, -174.5, -68, 1, 9.5, 12], [-201, -193, -64, 1, 10.5, 13], [-182, -174.5, 98, -1, 10, 14], [-158, -150.5, 92, -1, 9, 15], [-266, -258.5, 34, 1, 9.8, 16]];
+// 田地與樹不要蓋到的地方：運河（含石橋前後的路）、補給所
+const reserved = (x, z, m) => inCanalZone(x, z, m) || CANAL.bridges.some((b) => Math.abs(x - b) < 2.5 + m && z > 2 - m && z < 28 + m) || (x > -273 - m && x < -259 + m && z > -8 - m && z < 3.5 + m);
 function countryside(scene, town = []) {
   const C = RC, rng = mulberry(7);
   const inBand = (x, z, r0, r1) => { const d = Math.hypot(x - C.x, z - C.z); return d > r0 && d < r1; };
@@ -688,6 +708,7 @@ function countryside(scene, town = []) {
       if (inTown(x, z) || !clearOfRoads(x, z) || !inBand(x - w / 2, z - d / 2, r0, r1) || !inBand(x + w / 2, z + d / 2, r0, r1) || !inBand(x - w / 2, z + d / 2, r0, r1) || !inBand(x + w / 2, z - d / 2, r0, r1)) continue;
       if (fields.some((f) => Math.abs(f.x - x) < (f.w + w) / 2 + 1.5 && Math.abs(f.z - z) < (f.d + d) / 2 + 1.5)) continue;
       if (Math.abs(x - TRAINING.x) < 16 + w / 2 && Math.abs(z - TRAINING.z) < 11 + d / 2) continue;
+      if (reserved(x, z, Math.max(w, d) / 2 + 1)) continue;
       fields.push({ x, z, w, d });
       const key = rng() < 0.55 ? 'field' : 'fieldG';
       box(x - w / 2, 0.05, z - d / 2, x + w / 2, 0.09, z + d / 2, key);
@@ -719,6 +740,7 @@ function countryside(scene, town = []) {
       if (fields.some((f) => Math.abs(f.x - x) < f.w / 2 + 2 && Math.abs(f.z - z) < f.d / 2 + 2)) continue;
       if (Math.abs(x - (C.x)) < 22 && Math.abs(z - C.z) < 18) continue; // 觀影館周圍
       if (Math.abs(x - TRAINING.x) < 16 && Math.abs(z - TRAINING.z) < 11) continue; // 訓練場
+      if (reserved(x, z, 2)) continue; // 運河、石橋、補給所
       if (TITANS.some((e) => { const p = titanPose(e, C); return Math.hypot(p.x - x, p.z - z) < (e.big ? 19 : 14); })) continue; // 巨人像前面不種樹，免得擋住
       tree(x, z, 0.8 + rng() * 0.6, rng);
     }
@@ -1084,7 +1106,7 @@ function plaza(scene) {
     const hay = new THREE.SphereGeometry(1, 12, 8); hay.scale(1.3, 0.45, 0.68); P(hay, { x, y: 1.25, z }); add(hay, 'straw');
     W.walls.push({ x0: x - 1.5, x1: x + 3.4, z0: z - 1, z1: z + 1, y0: 0, y1: 1.8 });
   }
-  barrel(-76, 0.15, -2.4); barrel(-76.8, 0.15, -1.6, 0.34, 0.85); barrel(-97.6, 0.15, 32.2); crate(-96.4, 0.15, 32.4, 0.9, 0.3); crate(-96.4, 1.05, 32.4, 0.7, 0.1);
+  barrel(-80.2, 0.15, -2.6); barrel(-81, 0.15, -1.9, 0.34, 0.85); barrel(-97.6, 0.15, 32.2); crate(-96.4, 0.15, 32.4, 0.9, 0.3); crate(-96.4, 1.05, 32.4, 0.7, 0.1);
   crate(-76.4, 0.15, 32.2, 0.9, 0.2); barrel(-77.6, 0.15, 32.4);
   // 廣場上的旗桿
   for (const z of [9.6, 20.4]) {
@@ -1572,4 +1594,385 @@ function weaponRack(x, z) {
     const tip = new THREE.ConeGeometry(0.045, 0.32, 4); P(tip, { x: xx, y: 2.9, z: z - dz * 0.06 }); add(tip, 'iron');
   }
   W.walls.push({ x0: x - 1.25, x1: x + 1.25, z0: z - 0.2, z1: z + 0.2, y0: 0, y1: 3 });
+}
+
+// ---------- 壁上昇降機（外城牆內側，裝備庫北邊）----------
+// 作品裡城牆上用來運送人員、砲彈的木造昇降台：牆頂有吊臂與絞盤，兩根導柱貼著牆面
+// 每個瀏覽器各自模擬（不經伺服器）：站上去約 1 秒就往另一端走，人在另一端靠近時會自動開過來
+let WATER_T = null;
+export const LIFT = { x0: -76.4, x1: -73.5, z0: -2.8, z1: 0.2, bot: 0.35, top: RINGS[0].h + 0.06, gx1: RINGS[0].x0 + 0.82 };
+const LIFT_V = 4.2, LIFT_WAIT = 1.0;
+const LS = { y: LIFT.bot, dir: 0, ride: 0, mesh: null, ropes: [], wheel: [] };
+function wallLift(scene) {
+  const L = LIFT, cx = (L.x0 + L.x1) / 2, cz = (L.z0 + L.z1) / 2, w = L.x1 - L.x0, d = L.z1 - L.z0, top = RINGS[0].h;
+  const mat = (k) => W.mats[k].mat;
+  // 牆面上的兩根導柱與每 5m 一道的固定鐵件
+  for (const z of [L.z0 - 0.22, L.z1 + 0.22]) {
+    box(L.x1 + 0.05, 0, z - 0.17, L.x1 + 0.4, top + 0.4, z + 0.17, 'tWoodD');
+    for (let y = 2; y < top; y += 5) box(L.x1 + 0.38, y, z - 0.22, L.x1 + 0.5, y + 0.25, z + 0.22, 'gunIron');
+    W.walls.push({ x0: L.x1 + 0.05, x1: L.x1 + 0.4, z0: z - 0.17, z1: z + 0.17, y0: 0, y1: top + 0.4 });
+  }
+  // 底部：石砌台座＋木牌
+  box(L.x0 - 0.2, 0.15, L.z0 - 0.4, L.x1 + 0.05, 0.2, L.z1 + 0.4, 'trim');
+  {
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.5), new THREE.MeshStandardMaterial({ map: T.textTexture([{ t: '昇降機', font: '700 150px "Noto Serif TC", "PMingLiU", serif' }], { w: 900, h: 260, font: '700 150px "Noto Serif TC", serif', color: '#ecd9a6', letter: 26, bg: '#3a2617', border: '#b8954a', fit: 780 }), roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 0.25 }));
+    sign.material.emissiveMap = sign.material.map;
+    sign.position.set(L.x0 - 0.05, 3.1, L.z1 + 0.62); sign.rotation.y = -Math.PI / 2; scene.add(sign);
+    W.cyl(0.07, 0.07, 3.3, L.x0 - 0.05, 0.15, L.z1 + 0.62, 'oakDark', 6);
+  }
+  // 牆頂：兩座 A 字吊架＋往城內伸出的吊臂、滑輪，旁邊是絞盤
+  const ay = top + 0.06, armY = top + 5.2;
+  for (const z of [L.z0 - 0.1, L.z1 + 0.1]) {
+    for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(0.26, 5.4, 0.26); P(g, { x: -71.4 + s * 0.7, y: ay + 2.6, z, rz: -s * 0.14 }); add(g, 'tWoodD'); }
+    box(-72.2, ay, z - 0.15, -70.6, ay + 0.3, z + 0.15, 'tWoodD');
+    W.walls.push({ x0: -72.2, x1: -70.6, z0: z - 0.2, z1: z + 0.2, y0: ay, y1: ay + 5 });
+  }
+  box(cx - 0.2, armY - 0.2, L.z0 - 0.3, -70.3, armY + 0.2, L.z0 + 0.05, 'tWoodD');
+  box(cx - 0.2, armY - 0.2, L.z1 - 0.05, -70.3, armY + 0.2, L.z1 + 0.3, 'tWoodD');
+  box(cx - 0.3, armY + 0.2, L.z0 - 0.3, cx + 0.3, armY + 0.4, L.z1 + 0.3, 'tWoodD');
+  for (const z of [L.z0 + 0.2, L.z1 - 0.2]) { const g = new THREE.CylinderGeometry(0.3, 0.3, 0.12, 16); P(g, { x: cx, y: armY - 0.35, z, rx: Math.PI / 2 }); add(g, 'gunIron'); }
+  // 絞盤：大木輪（會隨昇降轉動）
+  for (const z of [L.z0 + 0.1, L.z1 - 0.1]) {
+    const wheel = new THREE.Group();
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.09, 6, 24), mat('tWood')); wheel.add(rim);
+    for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 0.1), mat('tWoodD')); sp.rotation.z = k * Math.PI / 4; wheel.add(sp); }
+    wheel.position.set(-68.4, ay + 1.45, z); scene.add(wheel); LS.wheel.push(wheel);
+  }
+  { const g = new THREE.CylinderGeometry(0.14, 0.14, d + 0.4, 10); P(g, { x: -68.4, y: ay + 1.45, z: cz, rx: Math.PI / 2 }); add(g, 'gunIron'); }
+  for (const z of [L.z0 - 0.15, L.z1 + 0.15]) box(-68.55, ay, z - 0.12, -68.25, ay + 1.5, z + 0.12, 'tWoodD');
+  W.walls.push({ x0: -69.8, x1: -67, z0: L.z0 - 0.3, z1: L.z1 + 0.3, y0: ay, y1: ay + 2.8 });
+  // 牆頂到吊臂的吊索（固定）
+  { const g = new THREE.CylinderGeometry(0.03, 0.03, Math.hypot(cx + 68.4, armY - ay - 1.45), 4); P(g, { x: (cx - 68.4) / 2, y: (armY + ay + 1.45) / 2, z: cz, rz: Math.atan2(cx + 68.4, armY - ay - 1.45) }); add(g, 'straw'); }
+  // 昇降台本體（會動）：木甲板＋鐵框＋兩側欄杆＋頂上吊架
+  const plat = new THREE.Group();
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, d), mat('tWood')); deck.position.y = -0.1; plat.add(deck);
+  for (const s of [-1, 1]) {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.14, 0.1), mat('gunIron')); edge.position.set(0, -0.14, s * (d / 2 + 0.02)); plat.add(edge);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.1), mat('tWoodD')); rail.position.set(0, 1.05, s * (d / 2 - 0.05)); plat.add(rail);
+    const mid = rail.clone(); mid.position.y = 0.55; plat.add(mid);
+    for (const u of [-w / 2 + 0.05, 0, w / 2 - 0.05]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 0.1), mat('tWoodD')); p.position.set(u, 0.55, s * (d / 2 - 0.05)); plat.add(p); }
+    const up = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.5, 0.12), mat('gunIron')); up.position.set(0, 1.25, s * (d / 2 - 0.05)); plat.add(up);
+  }
+  const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, d), mat('gunIron')); yoke.position.set(0, 2.5, 0); plat.add(yoke);
+  plat.position.set(cx, LS.y, cz); scene.add(plat); LS.mesh = plat;
+  // 牆頂跳板（昇降台到步道）
+  box(L.x1, top - 0.14, L.z0, -71.6, top + 0.06, L.z1, 'tWood');
+  W.floors.push({ x0: L.x1 - 0.05, x1: -71.4, z0: L.z0, z1: L.z1, y: L.top });
+  // 吊索（每幀依高度拉長）：從昇降台頂上吊架到吊臂滑輪
+  for (const z of [L.z0 + 0.2, L.z1 - 0.2]) {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 4), mat('straw'));
+    r.position.set(cx, 0, z); scene.add(r); LS.ropes.push(r);
+  }
+  LS.armY = armY - 0.35;
+  posLift();
+}
+function posLift() {
+  if (!LS.mesh) return;
+  LS.mesh.position.y = LS.y;
+  const y0 = LS.y + 2.5, len = Math.max(0.1, LS.armY - y0);
+  for (const r of LS.ropes) { r.scale.y = len; r.position.y = y0 + len / 2; }
+  for (const w of LS.wheel) w.rotation.z = -LS.y * 0.8;
+}
+const onDeck = (p, m = 0) => p.x > LIFT.x0 - m && p.x < LIFT.x1 + m && p.z > LIFT.z0 - m && p.z < LIFT.z1 + m;
+// 腳下的高度（昇降台甲板），站不到就回傳 -Infinity
+export function liftGround(x, z, y) {
+  if (x > LIFT.x0 && x < LIFT.x1 && z > LIFT.z0 && z < LIFT.z1 && LS.y <= y + 0.55) return LS.y;
+  return -Infinity;
+}
+// 牆頂步道的「不擋」範圍：吊臂下的跳板與昇降台
+export const liftExempt = (p) => p.x < LIFT.gx1 + 0.05 && p.x > LIFT.x0 - 0.5 && p.z > LIFT.z0 - 0.3 && p.z < LIFT.z1 + 0.3 && p.y > LIFT.top - 1.5;
+// p：自己的位置；flying：正在用立體機動裝置飛（不搭載、不限制）
+export function stepLift(dt, p, flying) {
+  if (!LS.mesh) return;
+  const L = LIFT, riding = !flying && onDeck(p) && Math.abs(p.y - LS.y) < 0.6;
+  const atBot = LS.y <= L.bot + 1e-3, atTop = LS.y >= L.top - 1e-3;
+  if (LS.dir === 0) {
+    // 到站後要先下台再上來才會再開（不會把人又載回去）
+    if (riding && !LS.hold && (atBot || atTop)) { LS.ride += dt; if (LS.ride > LIFT_WAIT) { LS.dir = atBot ? 1 : -1; LS.ride = 0; LS.hold = true; } }
+    else if (!riding) {
+      LS.ride = 0; LS.hold = false;
+      // 呼叫：人在另一端的乘降處附近
+      const near = Math.abs(p.z - (L.z0 + L.z1) / 2) < 5 && p.x > L.x0 - 5 && p.x < L.gx1 + 0.5;
+      if (!flying && near && atTop && p.y < 3) LS.dir = -1;
+      else if (!flying && near && atBot && Math.abs(p.y - L.top) < 0.8) LS.dir = 1;
+    }
+  }
+  if (LS.dir) {
+    const prev = LS.y;
+    // 起步與到站時放慢
+    const k = Math.min(1, 0.3 + Math.min(LS.y - L.bot, L.top - LS.y) / 3);
+    LS.y = Math.max(L.bot, Math.min(L.top, LS.y + LS.dir * LIFT_V * k * dt));
+    if (LS.y === L.bot || LS.y === L.top) LS.dir = 0;
+    if (riding) p.y += LS.y - prev;
+  }
+  posLift();
+}
+// 走路之後呼叫：欄杆限制
+export function liftConstrain(p, flying) {
+  if (!LS.mesh || flying) return;
+  const L = LIFT, riding = onDeck(p) && Math.abs(p.y - LS.y) < 0.6;
+  // 在台上：兩側欄杆擋住；靠城內那側只在底部開、靠牆那側只在頂端開（跳板）
+  if (riding || (p.y > L.top - 1.5 && liftExempt(p))) {
+    const m = 0.28;
+    p.z = Math.max(L.z0 + m, Math.min(L.z1 - m, p.z));
+    const open0 = riding ? Math.abs(LS.y - L.bot) < 0.05 : false;
+    const top = p.y > L.top - 1.5, deckHere = Math.abs(LS.y - L.top) < 0.05;
+    if (!open0) p.x = Math.max(!riding && top && !deckHere ? L.x1 + 0.1 : L.x0 + m, p.x);
+    if (riding && !deckHere) p.x = Math.min(L.x1 - m, p.x);
+  }
+}
+export const liftState = () => ({ y: LS.y, dir: LS.dir });
+
+// ---------- 運河與石拱橋（城西：外城牆→中城牆、中城牆→內城牆，兩端是有鐵柵的水門）----------
+export const CANAL = { z0: 12, z1: 18, segs: [[-284.3, -256.3], [-247.3, -225.5]], bridges: [-279, -271.5, -236.5] };
+const CANAL_WATER = -0.6, CANAL_BED = -1.5;
+export const inCanalZone = (x, z, m = 0) => z > CANAL.z0 - 0.6 - m && z < CANAL.z1 + 0.6 + m && CANAL.segs.some(([a, b]) => x > a - m && x < b + m);
+function canal(scene, anim) {
+  const { z0, z1 } = CANAL, zc = (z0 + z1) / 2;
+  const wmat = new THREE.MeshStandardMaterial({ map: WATER_T, color: 0xbfd2cc, roughness: 0.18, metalness: 0.35, emissive: 0xffffff, emissiveMap: WATER_T, emissiveIntensity: 0.18, transparent: true, opacity: 0.94 });
+  WATER_T.repeat.set(1, 1);
+  for (const [xa, xb] of CANAL.segs) {
+    // 河道：兩側石砌護岸、河床、水面
+    box(xa, CANAL_BED, z0 - 0.5, xb, 0.05, z0, 'brStone'); box(xa, CANAL_BED, z1, xb, 0.05, z1 + 0.5, 'brStone');
+    box(xa, CANAL_BED - 0.1, z0, xb, CANAL_BED, z1, 'moss');
+    for (const [ze, s] of [[z0, -1], [z1, 1]]) box(xa, CANAL_WATER - 0.08, ze - (s < 0 ? 0 : 0.06), xb, CANAL_WATER + 0.02, ze + (s < 0 ? 0.06 : 0), 'moss'); // 水線的青苔
+    const wg = new THREE.PlaneGeometry(xb - xa, z1 - z0); wg.rotateX(-Math.PI / 2);
+    const uv = wg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (xb - xa) / 8, uv.getY(i) * (z1 - z0) / 8);
+    const wm = new THREE.Mesh(wg, wmat); wm.position.set((xa + xb) / 2, CANAL_WATER, zc); scene.add(wm);
+    W.floors.push({ x0: xa, x1: xb, z0, z1, y: CANAL_WATER + 0.05 }); // 掉下去會站在水裡（及膝）
+    // 岸邊矮護牆＋壓頂石（橋的位置斷開）；碰撞一起
+    const cuts = CANAL.bridges.filter((b) => b > xa && b < xb).sort((a, b) => a - b);
+    let x = xa;
+    for (const b of [...cuts, null]) {
+      const xe = b === null ? xb : b - 1.95;
+      if (xe - x > 0.3) for (const [za, zb] of [[z0 - 0.55, z0 + 0.05], [z1 - 0.05, z1 + 0.55]]) {
+        box(x, 0.05, za, xe, 0.62, zb, 'brStone'); box(x - 0.02, 0.62, za - 0.06, xe + 0.02, 0.76, zb + 0.06, 'trim');
+        W.walls.push({ x0: x, x1: xe, z0: za, z1: zb, y0: -2, y1: 0.76 });
+      }
+      if (b !== null) x = b + 1.95;
+    }
+    // 兩端的水門：石拱框＋鐵柵（後面是暗的水道）
+    for (const [xe, dir] of [[xa, 1], [xb, -1]]) waterGate(xe, dir);
+  }
+  for (const bx of CANAL.bridges) archBridge(bx);
+  anim.push((t) => { if (!W.zone.wall) return; WATER_T.offset.set(t * 0.012, Math.sin(t * 0.3) * 0.01); });
+}
+function waterGate(xe, dir) {
+  const { z0, z1 } = CANAL, zc = (z0 + z1) / 2, f = xe + dir * 0.05;
+  // 暗色水道口
+  box(xe - (dir > 0 ? 0.6 : 0), CANAL_BED, z0, xe + (dir > 0 ? 0 : 0.6), 2.2, z1, 'soot');
+  // 石墩與拱
+  for (const [za, zb] of [[z0 - 0.9, z0], [z1, z1 + 0.9]]) box(Math.min(f, f + dir * 0.6), CANAL_BED, za, Math.max(f, f + dir * 0.6), 2.4, zb, 'brStone');
+  const arch = new THREE.TorusGeometry((z1 - z0) / 2 + 0.45, 0.45, 6, 18, Math.PI); arch.scale(1, 0.55, 1.35);
+  P(arch, { x: f + dir * 0.3, y: 2.2, z: zc, ry: Math.PI / 2 }); add(arch, 'brStone');
+  box(Math.min(f, f + dir * 0.6), 2.4, z0 - 0.9, Math.max(f, f + dir * 0.6), 4.3, z1 + 0.9, 'brStone');
+  box(Math.min(f, f + dir * 0.7), 4.3, z0 - 1.0, Math.max(f, f + dir * 0.7), 4.5, z1 + 1.0, 'trim');
+  // 鐵柵（直條＋兩道橫條）
+  const gx = f + dir * 0.35;
+  for (let z = z0 + 0.3; z < z1 - 0.1; z += 0.42) box(gx - 0.04, CANAL_BED, z - 0.04, gx + 0.04, 2.3 + 0.9 * Math.sin(Math.PI * (z - z0) / (z1 - z0)), z + 0.04, 'gateIron');
+  for (const y of [0.2, 1.6]) box(gx - 0.06, y, z0, gx + 0.06, y + 0.1, z1, 'gateIron');
+}
+// 石拱橋（沿 z 跨過運河）：弧形拱券＋隆起的橋面＋兩側矮護欄；橋面是兩段坡道
+function archBridge(bx) {
+  const { z0, z1 } = CANAL, zc = (z0 + z1) / 2, hw = 1.75, top = 1.1, za = z0 - 3.5, zb = z1 + 3.5;
+  const rise = 1.2, c = (z1 - z0) / 2, R = (c * c + rise * rise) / (2 * rise), cy = CANAL_WATER + rise - R;
+  const a0 = Math.atan2(CANAL_WATER - cy, -c), a1 = Math.atan2(CANAL_WATER - cy, c);
+  const sh = new THREE.Shape();
+  sh.moveTo(za, -0.02); sh.lineTo(z0 - 0.5, -0.02); sh.lineTo(z0 - 0.5, CANAL_WATER - 0.2); sh.lineTo(z0, CANAL_WATER - 0.2); sh.lineTo(z0, CANAL_WATER);
+  sh.absarc(zc, cy, R, a0, a1, true);
+  sh.lineTo(z1, CANAL_WATER - 0.2); sh.lineTo(z1 + 0.5, CANAL_WATER - 0.2); sh.lineTo(z1 + 0.5, -0.02); sh.lineTo(zb, -0.02);
+  sh.lineTo(zb, 0.12); sh.lineTo(zc + 1.5, top); sh.lineTo(zc - 1.5, top); sh.lineTo(za, 0.12); sh.lineTo(za, -0.02);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: hw * 2, bevelEnabled: false, curveSegments: 20 });
+  g.applyMatrix4(new THREE.Matrix4().set(0, 0, -1, bx + hw, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1)); add(g, 'brStone');
+  // 拱券石（拱外緣一圈凸出的券石帶）
+  const ring = new THREE.TorusGeometry(R + 0.12, 0.16, 4, 24, a0 - a1); ring.rotateZ(a1);
+  for (const s of [-1, 1]) { const r2 = ring.clone(); r2.rotateY(Math.PI / 2); r2.translate(bx + s * (hw + 0.04), cy, zc); add(r2, 'trim'); }
+  // 坡道
+  W.floors.push({ x0: bx - hw, x1: bx + hw, z0: za, z1: zc - 1.5, ya: 0.12, yb: top });
+  W.floors.push({ x0: bx - hw, x1: bx + hw, z0: zc - 1.5, z1: zc + 1.5, y: top });
+  W.floors.push({ x0: bx - hw, x1: bx + hw, z0: zc + 1.5, z1: zb, ya: top, yb: 0.12 });
+  // 護欄（跟著橋面起伏）
+  const prof = [[za, 0.12], [zc - 1.5, top], [zc + 1.5, top], [zb, 0.12]];
+  for (const s of [-1, 1]) {
+    const x = bx + s * (hw - 0.2);
+    for (let i = 0; i < 3; i++) {
+      const [zA, yA] = prof[i], [zB, yB] = prof[i + 1];
+      beamZY(x, zA, yA + 0.32, zB, yB + 0.32, 0.64, 0.4, 'brStone');
+      beamZY(x, zA, yA + 0.7, zB, yB + 0.7, 0.12, 0.5, 'trim');
+    }
+    W.walls.push({ x0: x - 0.2, x1: x + 0.2, z0: za + 0.3, z1: zb - 0.3, y0: -2, y1: top + 0.8 });
+    for (const zz of [za, zb]) W.cyl(0.32, 0.36, 1.0, x, 0.1, zz + (zz < zc ? 0.3 : -0.3), 'brStone', 10);
+  }
+  // 橋頭的石板路
+  for (const [p, q] of [[za - 6, za], [zb, zb + 6]]) box(bx - hw + 0.2, 0.05, p, bx + hw - 0.2, 0.1, q, 'flagstone');
+}
+
+// ---------- 補給所（瓦斯儲氣槽、氣瓶架、補給箱）：靠近就把立體機動裝置的瓦斯補滿 ----------
+export const DEPOTS = [];
+function gasTank(x, y, z, L, r, ry) {
+  // 臥式鉚釘儲氣槽：圓筒＋兩端圓頂，木製鞍座
+  const c = Math.cos(ry), s = Math.sin(ry);
+  const body = new THREE.CylinderGeometry(r, r, L, 20, 1, true); body.rotateZ(Math.PI / 2);
+  P(body, { x, y: y + r + 0.35, z, ry }); add(body, 'tankIron');
+  for (const e of [-1, 1]) {
+    const cap = new THREE.SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2); cap.scale(0.45, 1, 1); cap.rotateZ(-e * Math.PI / 2);
+    P(cap, { x: x + c * e * L / 2, y: y + r + 0.35, z: z - s * e * L / 2, ry }); add(cap, 'tankIron');
+    const band = new THREE.TorusGeometry(r + 0.02, 0.035, 5, 24); band.rotateY(Math.PI / 2);
+    P(band, { x: x + c * e * (L / 2 - 0.15), y: y + r + 0.35, z: z - s * e * (L / 2 - 0.15), ry }); add(band, 'tankIron');
+  }
+  for (let k = -2; k <= 2; k++) { const band = new THREE.TorusGeometry(r + 0.012, 0.018, 4, 24); band.rotateY(Math.PI / 2); P(band, { x: x + c * k * L / 5, y: y + r + 0.35, z: z - s * k * L / 5, ry }); add(band, 'gunIron'); }
+  for (const e of [-0.32, 0.32]) { const sd = new THREE.BoxGeometry(0.3, 0.55, r * 1.8); P(sd, { x: x + c * e * L, y: y + 0.27, z: z - s * e * L, ry }); add(sd, 'tWoodD'); }
+  // 頂上的閥門與壓力錶
+  W.cyl(0.07, 0.07, 0.35, x, y + 2 * r + 0.33, z, 'tankBrass', 8);
+  const wheel = new THREE.TorusGeometry(0.16, 0.025, 4, 12); P(wheel, { x, y: y + 2 * r + 0.7, z, rx: Math.PI / 2 }); add(wheel, 'tankBrass');
+  const gauge = new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14); P(gauge, { x: x + c * 0.4, y: y + 2 * r + 0.42, z: z - s * 0.4, rx: Math.PI / 2, ry }); add(gauge, 'tankBrass');
+  const hw = Math.abs(c) * L / 2 + Math.abs(s) * r + 0.2, hd = Math.abs(s) * L / 2 + Math.abs(c) * r + 0.2;
+  W.walls.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, y0: y, y1: y + 2 * r + 0.4 });
+}
+// 立體機動裝置用的氣瓶架：成對的小氣瓶插在木架上
+function canisterRack(x, y, z, ry, n = 4) {
+  const c = Math.cos(ry), s = Math.sin(ry), o = (u, v) => ({ x: x + c * u + s * v, z: z - s * u + c * v });
+  for (const h of [0.35, 1.0]) { const g = new THREE.BoxGeometry(n * 0.42 + 0.3, 0.08, 0.5); const q = o(0, 0); P(g, { x: q.x, y: y + h, z: q.z, ry }); add(g, 'tWood'); }
+  for (const u of [-1, 1]) { const g = new THREE.BoxGeometry(0.08, 1.15, 0.5); const q = o(u * (n * 0.21 + 0.15), 0); P(g, { x: q.x, y: y + 0.58, z: q.z, ry }); add(g, 'tWoodD'); }
+  for (let i = 0; i < n; i++) {
+    const q = o((i - (n - 1) / 2) * 0.42, 0);
+    const g = new THREE.CylinderGeometry(0.12, 0.12, 0.85, 12); P(g, { x: q.x, y: y + 0.4 + 0.42, z: q.z }); add(g, i % 3 ? 'tankIron' : 'gunIron');
+    const cap = new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); P(cap, { x: q.x, y: y + 1.27, z: q.z }); add(cap, 'tankIron');
+    W.cyl(0.03, 0.03, 0.1, q.x, y + 1.36, q.z, 'tankBrass', 6);
+  }
+  const hw = Math.abs(c) * (n * 0.21 + 0.25) + Math.abs(s) * 0.3, hd = Math.abs(s) * (n * 0.21 + 0.25) + Math.abs(c) * 0.3;
+  W.walls.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, y0: y, y1: y + 1.4 });
+}
+function depotSign(scene, x, y, z, ry, w = 2.2) {
+  const m = new THREE.MeshStandardMaterial({ map: T.textTexture([{ t: '補給所', font: '700 150px "Noto Serif TC", "PMingLiU", serif' }], { w: 900, h: 300, font: '700 150px "Noto Serif TC", serif', color: '#ecd9a6', letter: 26, bg: '#3a2617', border: '#b8954a', fit: 780 }), roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 0.25 });
+  m.emissiveMap = m.map;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.33), m); sign.position.set(x, y, z); sign.rotation.y = ry; scene.add(sign);
+}
+// 城內的補給所：開放式木造棚屋（紅瓦）、三座儲氣槽、氣瓶架、補給木箱
+function supplyDepot(scene, cx, cz) {
+  const x0 = cx - 6, x1 = cx + 6, z0 = cz - 4, z1 = cz + 4, h = 3.6;
+  box(x0 - 0.5, 0.05, z0 - 0.5, x1 + 0.5, 0.2, z1 + 1.8, 'flagstone'); W.floors.push({ x0: x0 - 0.5, x1: x1 + 0.5, z0: z0 - 0.5, z1: z1 + 1.8, y: 0.2 });
+  box(x0, 0.2, z0, x1, h, z0 + 0.35, 'limeW', true); // 後牆
+  for (const x of [x0, x1]) box(x - 0.18, 0.2, z0, x + 0.18, h, z1, 'limeW', true); // 側牆
+  for (let x = x0; x <= x1 + 0.01; x += 3) { box(x - 0.14, 0.2, z1 - 0.14, x + 0.14, h, z1 + 0.14, 'tWoodD'); W.walls.push({ x0: x - 0.14, x1: x + 0.14, z0: z1 - 0.14, z1: z1 + 0.14, y0: 0, y1: h }); }
+  box(x0, h - 0.3, z1 - 0.18, x1, h, z1 + 0.18, 'tWoodD');
+  // 單斜屋頂（前低後高）
+  { const dz = z1 + 1.2 - (z0 - 0.4), dy = 1.6, len = Math.hypot(dz, dy); const g = new THREE.BoxGeometry(x1 - x0 + 1.2, 0.18, len); P(g, { x: cx, y: h + 0.8, z: (z0 - 0.4 + z1 + 1.2) / 2, rx: Math.atan2(dy, dz) }); add(g, 'tileRn'); W.camBlock.push({ x0: x0 - 0.6, x1: x1 + 0.6, z0: z0 - 0.4, z1: z1 + 1.2, y0: h, y1: h + 1.7 }); HOOK_BOXES.push({ x0: x0 - 0.6, x1: x1 + 0.6, z0: z0 - 0.4, z1: z1 + 1.2, y0: h, y1: h + 1.7 }); }
+  // 儲氣槽與氣瓶
+  gasTank(cx - 2.6, 0.2, z0 + 1.35, 4.2, 0.85, 0);
+  gasTank(cx + 2.6, 0.2, z0 + 1.35, 4.2, 0.85, 0);
+  canisterRack(x0 + 1.0, 0.2, cz + 1.6, Math.PI / 2, 4);
+  canisterRack(x1 - 1.0, 0.2, cz + 1.6, Math.PI / 2, 4);
+  // 補給木箱（刀刃箱、瓦斯罐箱）
+  crate(cx - 1.0, 0.2, cz + 2.2, 0.85, 0.1); crate(cx - 0.1, 0.2, cz + 2.4, 0.85, -0.15); crate(cx - 0.6, 1.05, cz + 2.3, 0.7, 0.3);
+  crate(cx + 1.2, 0.2, cz + 2.2, 0.75, 0.4);
+  barrel(cx + 3.2, 0.2, z1 + 1.0); barrel(cx + 3.9, 0.2, z1 + 0.7, 0.34, 0.85);
+  depotSign(scene, cx, h + 0.2, z1 + 0.22, 0);
+  W.glow(scene, cx - 3, h - 0.5, z1 + 0.3, 2.2, 0xffc070, 0.5);
+  LIGHTS.push({ x: cx, y: h - 0.4, z: z1, d: 16, off: [0xffb46a, 28], on: [0xffb46a, 28], flick: 0.2 });
+  DEPOTS.push({ x: cx, z: cz + 2, y: 0.2, r: 7.5 });
+}
+// 牆頂的小補給點（外城牆最西端，飛去巨木森林前後可以補氣）
+function wallCache(scene, a) {
+  const g = RINGS[0], r = g.R - 1.2, x = RC.x + Math.cos(a) * r, z = RC.z + Math.sin(a) * r, y = g.h + 0.08, ry = -a + Math.PI / 2;
+  canisterRack(x + Math.sin(a) * 1.4, y, z - Math.cos(a) * 1.4, ry, 4);
+  crate(x - Math.sin(a) * 1.0, y, z + Math.cos(a) * 1.0, 0.8, ry, 'tWood', 'tWoodD'); crate(x - Math.sin(a) * 1.0, y + 0.8, z + Math.cos(a) * 1.0, 0.65, ry + 0.3, 'tWood', 'tWoodD');
+  crate(x - Math.sin(a) * 2.0, y, z + Math.cos(a) * 2.0, 0.75, ry + 0.2, 'tWood', 'tWoodD');
+  depotSign(scene, x + Math.sin(a) * 1.4 + Math.cos(a) * 0.4, y + 1.8, z - Math.cos(a) * 1.4 + Math.sin(a) * 0.4, ry - Math.PI / 2, 1.4);
+  DEPOTS.push({ x, z, y, r: 6 });
+}
+// 森林邊的補給馬車
+function supplyWagon(scene, x, z, ry) {
+  const c = Math.cos(ry), s = Math.sin(ry), o = (u, v) => ({ x: x + c * u + s * v, z: z - s * u + c * v });
+  { const g = new THREE.BoxGeometry(3.6, 0.14, 1.7); P(g, { x, y: 0.95, z, ry }); add(g, 'tWood'); }
+  for (const v of [-0.85, 0.85]) { const g = new THREE.BoxGeometry(3.6, 0.5, 0.08); const q = o(0, v); P(g, { x: q.x, y: 1.27, z: q.z, ry }); add(g, 'tWoodD'); }
+  for (const u of [-1.1, 1.1]) for (const v of [-0.95, 0.95]) { const w = new THREE.CylinderGeometry(0.6, 0.6, 0.1, 16); w.rotateX(Math.PI / 2); const q = o(u, v); P(w, { x: q.x, y: 0.62, z: q.z, ry }); add(w, 'tWoodD'); const t = new THREE.TorusGeometry(0.6, 0.04, 4, 20); const q2 = o(u, v * 1.04); P(t, { x: q2.x, y: 0.62, z: q2.z, ry }); add(t, 'gunIron'); }
+  { const g = new THREE.BoxGeometry(2.4, 0.08, 0.08); for (const v of [-0.45, 0.45]) { const q = o(2.9, v); P(g.clone(), { x: q.x, y: 0.7, z: q.z, ry, rz: 0.18 }); add(P(g.clone(), { x: q.x, y: 0.7, z: q.z, ry, rz: 0.18 }), 'tWood'); } }
+  // 車上的氣瓶與帆布
+  for (let i = 0; i < 6; i++) { const q = o(-1.3 + i * 0.32, -0.35); const g = new THREE.CylinderGeometry(0.12, 0.12, 0.8, 10); P(g, { x: q.x, y: 1.42, z: q.z }); add(g, 'tankIron'); }
+  { const q = o(0.7, 0.2); crate(q.x, 1.02, q.z, 0.7, ry, 'tWood', 'tWoodD'); const q2 = o(-0.4, 0.4); crate(q2.x, 1.02, q2.z, 0.6, ry + 0.3, 'tWood', 'tWoodD'); }
+  const tarp = new THREE.CylinderGeometry(0.95, 0.95, 1.6, 12, 1, true, -Math.PI / 2, Math.PI); tarp.rotateZ(Math.PI / 2); const q = o(1.0, 0); P(tarp, { x: q.x, y: 1.25, z: q.z, ry }); add(tarp, 'canvasC');
+  const hw = Math.abs(c) * 1.9 + Math.abs(s) * 1.1, hd = Math.abs(s) * 1.9 + Math.abs(c) * 1.1;
+  W.walls.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, y0: 0, y1: 2.2 });
+  depotSign(scene, x, 2.7, z, ry, 1.4);
+  W.cyl(0.06, 0.06, 2.2, x - s * 0.9, 0.95, z - c * 0.9, 'tWoodD', 6);
+  DEPOTS.push({ x, z, y: 0.05, r: 6 });
+}
+
+// ---------- 巨木森林（外城牆西側的牆外）：高 70–90 m 的巨樹，可以用立體機動裝置在樹間擺盪 ----------
+export const FOREST = { x0: -385, x1: -302, z0: -55, z1: 85 };
+function giantTree(x, z, s, rng) {
+  const r = (2.6 + rng() * 1.2) * s, H = (64 + rng() * 18) * s, lean = (rng() - 0.5) * 0.03, ry = rng() * 6.28;
+  // 樹幹：底部粗、往上收；表面加一點起伏
+  const tg = new THREE.CylinderGeometry(r * 0.42, r, H, 18, 14); const p = tg.attributes.position;
+  for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Zp = p.getZ(i), a = Math.atan2(Zp, X); const k = 1 + Math.sin(a * 5 + Y * 0.05) * 0.06 + Math.sin(a * 11 - Y * 0.11) * 0.03; p.setX(i, X * k); p.setZ(i, Zp * k); }
+  tg.computeVertexNormals(); tg.translate(0, H / 2, 0); P(tg, { x, y: 0, z, rz: lean, ry }); add(tg, 'gBark');
+  // 板根（往外撐開的根）
+  const nr = 5 + Math.floor(rng() * 3);
+  for (let i = 0; i < nr; i++) {
+    const a = ry + i / nr * 6.28 + rng() * 0.3, L = r * (1.1 + rng() * 0.7), hh = r * (1.4 + rng() * 0.9);
+    // 板根：從樹幹往外斜下到地面的三角形薄板（凹弧斜邊）
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(r * 0.7 + L, 0); sh.quadraticCurveTo(r * 0.75 + L * 0.25, hh * 0.18, r * 0.7, hh); sh.lineTo(0, hh); sh.lineTo(0, 0);
+    const th = r * (0.28 + rng() * 0.12);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: true, bevelThickness: th * 0.3, bevelSize: th * 0.25, bevelSegments: 2, curveSegments: 8 });
+    g.translate(0, 0, -th / 2); g.rotateY(-a); g.translate(x, -0.05, z); add(g, 'gBark');
+    const cl = { x: x + Math.cos(a) * (r + L * 0.25), z: z + Math.sin(a) * (r + L * 0.25) }, rr = r * 0.3;
+    W.walls.push({ x0: cl.x - rr, x1: cl.x + rr, z0: cl.z - rr, z1: cl.z + rr, y0: 0, y1: hh * 0.4 });
+  }
+  // 碰撞＋勾鎖目標：分段的方柱（勾鎖只認 55m 以下的方塊）
+  for (let y = 0; y < 54; y += 18) { const rk = r * (1 - 0.58 * (y + 9) / H) * 0.85; W.walls.push({ x0: x - rk, x1: x + rk, z0: z - rk, z1: z + rk, y0: y, y1: Math.min(54, y + 18) }); }
+  // 大枝：從 22–48 m 往外伸，可以站上去
+  const nb = 5 + Math.floor(rng() * 3), tips = [];
+  for (let i = 0; i < nb; i++) {
+    const a = ry + i / nb * 6.28 + rng() * 0.5, y = 22 + (i / nb) * 26 + rng() * 4, L = (9 + rng() * 7) * s, rise = 0.25 + rng() * 0.2;
+    const rb = r * (0.32 - 0.12 * i / nb);
+    const g = new THREE.CylinderGeometry(rb * 0.35, rb, L, 9, 3); g.translate(0, L / 2, 0); g.rotateZ(-(Math.PI / 2 - rise)); g.rotateY(-a);
+    g.translate(x, y, z); add(g, 'gBark');
+    const ex = Math.cos(a) * Math.cos(rise) * L, ez = Math.sin(a) * Math.cos(rise) * L, ey = Math.sin(rise) * L;
+    tips.push({ x: x + ex, y: y + ey, z: z + ez });
+    for (let k = 1; k <= 3; k++) { // 枝上的落腳點
+      const f = k / 4, cx = x + ex * f, cz = z + ez * f, cy = y + ey * f + rb * (1 - f * 0.6) * 0.6, w = Math.max(0.35, rb * (1 - f * 0.65) * 0.7);
+      if (cy > 54) continue;
+      const bx = { x0: cx - w, x1: cx + w, z0: cz - w, z1: cz + w, y0: cy - w * 1.6, y1: cy };
+      HOOK_BOXES.push(bx);
+    }
+  }
+  // 樹冠：從 40 m 到樹頂的大葉團（集中在枝端與樹幹上段）
+  const blobs = [...tips.map((t) => ({ ...t, s: 7 + rng() * 3 })), { x, y: H - 4 * s, z, s: 10 * s }];
+  for (let i = 0; i < 6; i++) { const a = rng() * 6.28, d = r + 2 + rng() * 6; blobs.push({ x: x + Math.cos(a) * d, y: H * (0.68 + rng() * 0.25), z: z + Math.sin(a) * d, s: 7 + rng() * 4 }); }
+  for (const b of blobs) {
+    for (let j = 0; j < 3; j++) {
+      const g = crownGeo().clone(), ss = b.s * (j ? 0.65 + rng() * 0.25 : 1);
+      P(g, { x: b.x + (j ? (rng() - 0.5) * b.s : 0), y: b.y + 2 + (j ? (rng() - 0.3) * b.s * 0.5 : 0), z: b.z + (j ? (rng() - 0.5) * b.s : 0), sx: ss * 1.1, sy: ss * 0.62, sz: ss, ry: rng() * 3 });
+      add(g, (i => i % 3 ? 'leafD' : 'leaf')(j + Math.floor(b.x)));
+    }
+  }
+}
+function giantForest(scene) {
+  const F = FOREST, rng = mulberry(31);
+  // 林地：較暗的苔蘚地面
+  box(F.x0 - 8, 0.05, F.z0 - 6, F.x1 + 2, 0.07, F.z1 + 6, 'moss');
+  const pts = [];
+  for (let k = 0; k < 400 && pts.length < 22; k++) {
+    const x = F.x0 + 6 + rng() * (F.x1 - F.x0 - 10), z = F.z0 + 6 + rng() * (F.z1 - F.z0 - 12);
+    if (pts.some((p) => Math.hypot(p.x - x, p.z - z) < 21)) continue;
+    if (Math.abs(x - (-308)) < 10 && Math.abs(z - 15) < 14) continue; // 牆邊的空地（補給馬車、傳送點）
+    pts.push({ x, z });
+  }
+  for (const p of pts) giantTree(p.x, p.z, 0.92 + rng() * 0.2, rng);
+  // 林下：倒木、蕨叢、岩石
+  for (let i = 0; i < 70; i++) {
+    const x = F.x0 + rng() * (F.x1 - F.x0), z = F.z0 + rng() * (F.z1 - F.z0);
+    if (pts.some((p) => Math.hypot(p.x - x, p.z - z) < 7)) continue;
+    const t = rng();
+    if (t < 0.6) { const g = crownGeo().clone(), s = 0.8 + rng() * 1.2; P(g, { x, y: 0.2, z, sx: s * 1.3, sy: s * 0.55, sz: s, ry: rng() * 3 }); add(g, rng() < 0.5 ? 'leaf' : 'leafD'); }
+    else if (t < 0.8) { const g = new THREE.DodecahedronGeometry(0.6 + rng() * 1.2, 0); g.scale(1.3, 0.7, 1); P(g, { x, y: 0.2, z, ry: rng() * 3 }); add(g, 'brStone'); }
+    else {
+      const L = 6 + rng() * 8, rr = 0.5 + rng() * 0.4, a = rng() * 3.14;
+      const g = new THREE.CylinderGeometry(rr * 0.8, rr, L, 10); g.rotateZ(Math.PI / 2); P(g, { x, y: rr + 0.05, z, ry: a }); add(g, 'gBark');
+      const hw = Math.abs(Math.cos(a)) * L / 2 + rr, hd = Math.abs(Math.sin(a)) * L / 2 + rr;
+      W.walls.push({ x0: x - hw * 0.8, x1: x + hw * 0.8, z0: z - hd * 0.8, z1: z + hd * 0.8, y0: 0, y1: rr * 2 });
+    }
+  }
+  supplyWagon(scene, -306, 6, 0.2);
 }
