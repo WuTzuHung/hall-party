@@ -82,6 +82,7 @@ export function buildWallDistrict(api, scene, anim, q) {
   armory(scene);
   stable(scene);
   trainingGround(scene);
+  wallTitanFace(scene);
   W.onLights((e) => { if (!W.zone.wall) return; LAMP = e; for (const g of LAMP_GLOWS) { g.material.opacity = 0.22 * e; g.visible = e > 0.02; } });
   theaterHooks();
   // 火光閃爍（只在城牆區時更新，省效能）
@@ -109,11 +110,15 @@ export const STABLE = {
 };
 
 // ---------- 材質 ----------
+const _aotLoader = new THREE.TextureLoader();
+function aotTex(file, srgb) {
+  const t = _aotLoader.load('/assets/aot/' + file); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
 function makeMats(q) {
   const aniso = q.high ? 8 : 4;
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const hi = q.high ? 1024 : 512;
-  const wallStone = TW.rubble({ size: hi, tileMeters: 12, rows: 9, base: [164, 158, 146], moss: 0.6, seedN: 41, streaks: 0.08 });
+  const wallStone = aotTex('wall-ashlar.jpg', true); // Codex 生成的城牆石材（作品風格的淺灰米色方整石）
   const hallStone = TW.rubble({ size: hi, tileMeters: 5, rows: 9, base: [156, 148, 136], warm: 6, seedN: 42 });
   const hallStoneIn = TW.rubble({ size: hi, tileMeters: 4.5, rows: 9, base: [176, 164, 146], warm: 12, seedN: 43, joint: [96, 86, 72], streaks: 0.03 });
   const trim = T.limestone({ blockW: 1.2, blockH: 0.6, tileMeters: 3, seedN: 44, base: [178, 170, 156] });
@@ -123,7 +128,7 @@ function makeMats(q) {
   const plaster = TW.limePlaster({}), plasterW = TW.limePlaster({ base: [214, 196, 168], seedN: 112 }), plasterO = TW.limePlaster({ base: [222, 198, 150], seedN: 113 });
   // 紅色魚鱗瓦（城鎮屋頂）兩種色調、尖塔用的深灰石板瓦
   const tileR = TW.slate({ base: [172, 86, 58], seedN: 73 }), tileR2 = TW.slate({ base: [146, 70, 50], seedN: 74 }), spire = TW.slate({ base: [70, 74, 80], seedN: 75, cols: 10, rows: 14 });
-  const earth = TW.grass({ size: hi });
+  const earth = aotTex('meadow.jpg', true); // Codex 生成的牧草地
   const leafT = TW.foliage({}), leafT2 = TW.foliage({ seedN: 142, base: [58, 80, 38] });
   for (const t of [wallStone, hallStone, hallStoneIn, trim, cob, oak, oakDark, roofBoards, slate, flag, plaster, plasterW, plasterO, tileR, tileR2, spire, earth]) t.anisotropy = aniso;
   const ban = TW.banner({ seedN: 91 }), banR = TW.banner({ field: '#5b1f22', seedN: 92 });
@@ -135,12 +140,12 @@ function makeMats(q) {
   const crestStone = new THREE.CanvasTexture(crestS); crestStone.colorSpace = THREE.SRGBColorSpace;
   const lit = TW.leaded({ lit: true }), night = TW.leaded({ lit: false });
   W.addMats({
-    gwStone: { mat: std({ map: wallStone, roughness: 0.95, emissive: 0xffffff, emissiveMap: wallStone, emissiveIntensity: 0.13 }), tile: 8 },
+    gwStone: { mat: std({ map: wallStone, roughness: 0.95, emissive: 0xffffff, emissiveMap: wallStone, emissiveIntensity: 0.13 }), tile: 9 },
     hStone: { mat: std({ map: hallStone, roughness: 0.92 }), tile: 5 },
     hStoneIn: { mat: std({ map: hallStoneIn, roughness: 0.9 }), tile: 4.5 },
     trim: { mat: std({ map: trim, roughness: 0.85 }), tile: 3 },
     cobble: { mat: std({ map: cob, roughness: 0.85 }), tile: 3.2 },
-    earth: { mat: std({ map: earth, roughness: 1, color: 0xd8dccb }), tile: 7 },
+    earth: { mat: std({ map: earth, roughness: 1, color: 0xc4cbb4 }), tile: 6 },
     oak: { mat: std({ map: oak, roughness: 0.75 }), tile: 2.4 },
     oakDark: { mat: std({ map: oakDark, roughness: 0.8 }), tile: 2 },
     timber: { mat: std({ color: 0x3a281c, roughness: 0.85 }) },
@@ -594,6 +599,22 @@ function stable(scene) {
   for (const [x, z] of [[xf - 0.4, z1 + 0.9], [xf - 1.4, z1 + 1.0]]) { box(x - 0.45, 0.05, z - 0.3, x + 0.45, 0.6, z + 0.3, 'straw'); W.walls.push({ x0: x - 0.45, x1: x + 0.45, z0: z - 0.3, z1: z + 0.3, y0: 0, y1: 0.6 }); }
   // 碰撞：靠牆的飼料槽一帶
   W.walls.push({ x0: xw - 0.8, x1: -72, z0, z1, y0: 0, y1: 3.5 });
+}
+
+// 牆中巨人：外城牆內側（訓練場後方）石塊崩落的大洞裡露出的超大型巨人臉（Codex 圖烘焙成位移浮雕，外圈漸隱融進牆面）
+function wallTitanFace(scene) {
+  const R = RINGS[0].R - RING_T / 2 - 0.35, a = -1.3, S = 22, y = 22;
+  const geo = new THREE.PlaneGeometry(S, S, 160, 160);
+  const mat = new THREE.MeshStandardMaterial({
+    map: aotTex('titan-face.jpg', true), normalMap: aotTex('titan-face-normal.jpg', false), normalScale: new THREE.Vector2(1.2, 1.2),
+    displacementMap: aotTex('titan-face-height.png', false), displacementScale: 5.5, displacementBias: -2.75,
+    alphaMap: aotTex('titan-face-alpha.png', false), transparent: true, depthWrite: true, roughness: 0.9,
+    emissive: 0xffffff, emissiveMap: aotTex('titan-face.jpg', true), emissiveIntensity: 0.14,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(RC.x + Math.cos(a) * R, y, RC.z + Math.sin(a) * R);
+  m.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a));
+  scene.add(m);
 }
 
 // 訓練場（外城東南的草地）：木造巨人標靶——木板拼成的 7–9 m 巨人身形，後頸綁著皮革靶墊，架在有輪子的木台上；前方一排木樁與攀爬架
